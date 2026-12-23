@@ -1,0 +1,23 @@
+{
+  "id": "route-tagger",
+  "version": "1.0.0",
+  "entry": "./index.mjs",
+  "displayName": "Route Tagger 路由标签器",
+  "description": "按路径前缀与 Agent 为请求打上可观测标签，并在可选 http 服务就绪时动态挂载统计端点。",
+  "category": "observability",
+  "author": "THZH",
+  "license": "MIT",
+  "tags": ["observability", "routing", "http", "official"],
+  "riskTier": "low",
+  "trustLevel": "official",
+  "inject": {
+    "required": ["pipeline", "ui"],
+    "optional": ["http"]
+  },
+  "provides": ["routeTagger"],
+  "capabilities": ["pipeline:request-hook", "ui:status-pill", "ui:command", "http:route"],
+  "engines": {
+    "alice": ">=23.1.0",
+    "node": ">=22.0.0"
+  }
+}

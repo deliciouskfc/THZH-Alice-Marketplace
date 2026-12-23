@@ -1,0 +1,23 @@
+{
+  "id": "starter-template",
+  "version": "1.0.0",
+  "entry": "./index.mjs",
+  "displayName": "Starter Template 开发模板",
+  "description": "面向第三方开发者的最小 AL-1S Cordis 插件脚手架，演示 UI 卡片、状态徽标与配置热更新。",
+  "category": "template",
+  "author": "THZH",
+  "license": "MIT",
+  "tags": ["template", "starter", "sdk", "official"],
+  "riskTier": "low",
+  "trustLevel": "official",
+  "inject": {
+    "required": ["ui"],
+    "optional": ["pipeline"]
+  },
+  "provides": [],
+  "capabilities": ["ui:card", "ui:status-pill"],
+  "engines": {
+    "alice": ">=23.0.0",
+    "node": ">=22.0.0"
+  }
+}

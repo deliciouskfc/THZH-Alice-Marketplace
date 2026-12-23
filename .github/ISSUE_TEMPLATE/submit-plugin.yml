@@ -1,0 +1,75 @@
+name: 提交 AL-1S Cordis 插件
+description: 向 THZH-Alice-Marketplace 推荐或提交一个新的插件收录申请
+title: "[Plugin] "
+labels: ["plugin-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢为 **AL-1S Cordis** 插件生态贡献力量！提交前请确保插件符合 `schemas/plugin-manifest.schema.json`，并已通过本地 `npm test` 四项门禁校验。
+  - type: input
+    id: plugin_id
+    attributes:
+      label: 插件 ID
+      description: 仅限小写字母、数字、点、下划线和连字符（匹配 `^[a-z0-9][a-z0-9._-]{0,63}$`）
+      placeholder: my-awesome-plugin
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本号 (SemVer)
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: 分类
+      options:
+        - security
+        - network
+        - observability
+        - ui
+        - workflow
+        - template
+    validations:
+      required: true
+  - type: dropdown
+    id: risk_tier
+    attributes:
+      label: 声明风险等级 (Risk Tier)
+      options:
+        - low
+        - medium
+        - high
+    validations:
+      required: true
+  - type: input
+    id: repo_url
+    attributes:
+      label: 源码仓库或 PR 链接
+      placeholder: https://github.com/owner/repo
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: 能力声明与权限说明
+      description: 列出 `alice-plugin.json` 中声明的 `capabilities` 与用途说明。
+      placeholder: |
+        - pipeline:request-hook: 在 pre-route 阶段处理指定请求头
+        - ui:status-pill: 在状态栏显示运行状态
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前自检
+      options:
+        - label: 所有副作用（Hook、路由、UI 插槽）均已通过 `ctx.effect()` 注册并可完整卸载
+          required: true
+        - label: 无未声明的 `eval`、`new Function`、`innerHTML`、`child_process` 或越界文件写入
+          required: true
+        - label: 已通过 `node scripts/validate-registry.mjs` 四门禁校验
+          required: true

@@ -1,0 +1,230 @@
+{
+  "schemaVersion": "1.0.0",
+  "marketplace": {
+    "name": "THZH Alice Cordis Plugin Marketplace",
+    "repository": "https://github.com/thomasthzh/THZH-Alice-Marketplace",
+    "rawBaseUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main",
+    "minKernelVersion": ">=23.0.0"
+  },
+  "categories": [
+    {
+      "id": "security",
+      "label": "安全护盾",
+      "description": "请求头清理、权限审计与边界防护插件"
+    },
+    {
+      "id": "network",
+      "label": "网络与路由",
+      "description": "代理策略、隧道与分流增强插件"
+    },
+    {
+      "id": "observability",
+      "label": "观测与遥测",
+      "description": "标签追踪、指标统计与健康诊断插件"
+    },
+    {
+      "id": "ui",
+      "label": "界面与动效",
+      "description": "控制台卡片、徽标与交互增强插件"
+    },
+    {
+      "id": "workflow",
+      "label": "工作流协同",
+      "description": "自动化命令、IDE 联动与效率工具插件"
+    },
+    {
+      "id": "template",
+      "label": "开发模板",
+      "description": "官方脚手架与最佳实践示例插件"
+    }
+  ],
+  "plugins": [
+    {
+      "id": "header-guard",
+      "displayName": "Header Guard 请求头卫士",
+      "description": "在 pre-route 阶段剥离敏感调试头并注入自定义标识头，支持热配置更新与卸载自动回收。",
+      "version": "1.0.0",
+      "category": "security",
+      "author": "THZH",
+      "license": "MIT",
+      "riskTier": "low",
+      "trustLevel": "official",
+      "tags": [
+        "security",
+        "headers",
+        "pre-route",
+        "official"
+      ],
+      "engines": {
+        "alice": ">=23.0.0",
+        "node": ">=22.0.0"
+      },
+      "inject": [
+        "pipeline",
+        "ui"
+      ],
+      "provides": [],
+      "capabilities": [
+        "pipeline:request-hook",
+        "ui:status-pill"
+      ],
+      "source": {
+        "type": "in-repo",
+        "repo": "thomasthzh/THZH-Alice-Marketplace",
+        "path": "plugins/header-guard",
+        "entry": "./index.mjs",
+        "manifestUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/header-guard/alice-plugin.json"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "05529173eb5f8ea22e22c5058f223d4e5fc026a8a0cd61a2015108e4b36e221f",
+        "files": [
+          {
+            "path": "README.md",
+            "sha256": "bc3cd9ccf5f2af5b0bf6006cfb9d532dc5001772c9c7e5b2c0537018388c8b70",
+            "bytes": 601
+          },
+          {
+            "path": "alice-plugin.json",
+            "sha256": "76f365bf32a32a18ccbc91b3adfe9c45b18a922343eeba74ba49ca6b88d3a88c",
+            "bytes": 617
+          },
+          {
+            "path": "index.mjs",
+            "sha256": "4d8d53dbeec74051ee0178cd5f1206b9608c2a3c59e61580e4c3e1e720b6f007",
+            "bytes": 3012
+          }
+        ]
+      }
+    },
+    {
+      "id": "route-tagger",
+      "displayName": "Route Tagger 路由标签器",
+      "description": "按路径前缀与 Agent 为请求打上可观测标签，并在可选 http 服务就绪时动态挂载统计端点。",
+      "version": "1.0.0",
+      "category": "observability",
+      "author": "THZH",
+      "license": "MIT",
+      "riskTier": "low",
+      "trustLevel": "official",
+      "tags": [
+        "observability",
+        "routing",
+        "http",
+        "official"
+      ],
+      "engines": {
+        "alice": ">=23.1.0",
+        "node": ">=22.0.0"
+      },
+      "inject": {
+        "required": [
+          "pipeline",
+          "ui"
+        ],
+        "optional": [
+          "http"
+        ]
+      },
+      "provides": [
+        "routeTagger"
+      ],
+      "capabilities": [
+        "pipeline:request-hook",
+        "ui:status-pill",
+        "ui:command",
+        "http:route"
+      ],
+      "source": {
+        "type": "in-repo",
+        "repo": "thomasthzh/THZH-Alice-Marketplace",
+        "path": "plugins/route-tagger",
+        "entry": "./index.mjs",
+        "manifestUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/route-tagger/alice-plugin.json"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "519786505793f24312c82b8ff919f6147d5a83eef44362f5e73e9b23868514ac",
+        "files": [
+          {
+            "path": "README.md",
+            "sha256": "4fcce9cb45ed69a526a8c9e791e058d7baa937e536b0de3e8d66804dcd30eb7b",
+            "bytes": 812
+          },
+          {
+            "path": "alice-plugin.json",
+            "sha256": "aab46103968193923d051842c86257b9c72438a2ca37ad8debcf5985e027ad24",
+            "bytes": 713
+          },
+          {
+            "path": "index.mjs",
+            "sha256": "efebd54b7bf10bde86d408f24984e3745e7dd37295f7df85b3af32a8abcd6dd0",
+            "bytes": 4811
+          }
+        ]
+      }
+    },
+    {
+      "id": "starter-template",
+      "displayName": "Starter Template 开发模板",
+      "description": "面向第三方开发者的最小 AL-1S Cordis 插件脚手架，演示 UI 卡片、状态徽标与配置热更新。",
+      "version": "1.0.0",
+      "category": "template",
+      "author": "THZH",
+      "license": "MIT",
+      "riskTier": "low",
+      "trustLevel": "official",
+      "tags": [
+        "template",
+        "starter",
+        "sdk",
+        "official"
+      ],
+      "engines": {
+        "alice": ">=23.0.0",
+        "node": ">=22.0.0"
+      },
+      "inject": {
+        "required": [
+          "ui"
+        ],
+        "optional": [
+          "pipeline"
+        ]
+      },
+      "provides": [],
+      "capabilities": [
+        "ui:card",
+        "ui:status-pill"
+      ],
+      "source": {
+        "type": "in-repo",
+        "repo": "thomasthzh/THZH-Alice-Marketplace",
+        "path": "plugins/starter-template",
+        "entry": "./index.mjs",
+        "manifestUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/starter-template/alice-plugin.json"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "97645012e93112dac102bd0fa18772a4b588d6d8f8a4a0212e7f94a710d5bbae",
+        "files": [
+          {
+            "path": "README.md",
+            "sha256": "b0bdef1c255c2f38c10748a74a2a6cc8b4b7c577dd975a9c573ecf18206527df",
+            "bytes": 663
+          },
+          {
+            "path": "alice-plugin.json",
+            "sha256": "41fd14d772fcc98d6435030af7eb2edbcecd1555742b239fe4c03a33a58ca7f8",
+            "bytes": 643
+          },
+          {
+            "path": "index.mjs",
+            "sha256": "668ae0af3d543483452f592d76fcd24bf885eb059db180234c87762b15a07c35",
+            "bytes": 2388
+          }
+        ]
+      }
+    }
+  ]
+}

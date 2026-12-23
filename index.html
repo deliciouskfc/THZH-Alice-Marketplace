@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>THZH Alice · AL-1S Cordis 插件市场</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --border: #d9dde7;
+      --text: #151922;
+      --muted: #566074;
+      --accent: #2563eb;
+      --accent-soft: #e8f0fe;
+      --ok: #0f766e;
+      --ok-bg: #e6f6f4;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --code-bg: #eef1f6;
+      --radius: 14px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1218;
+        --surface: #171b24;
+        --border: #2a3140;
+        --text: #eef1f7;
+        --muted: #9aa5b8;
+        --accent: #60a5fa;
+        --accent-soft: #1d2d4a;
+        --ok: #34d399;
+        --ok-bg: #112c27;
+        --warn: #fbbf24;
+        --warn-bg: #312511;
+        --danger: #f87171;
+        --danger-bg: #331919;
+        --code-bg: #11151d;
+      }
+    }
+    :root[data-theme="light"] {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --border: #d9dde7;
+      --text: #151922;
+      --muted: #566074;
+      --accent: #2563eb;
+      --accent-soft: #e8f0fe;
+      --ok: #0f766e;
+      --ok-bg: #e6f6f4;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --code-bg: #eef1f6;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0f1218;
+      --surface: #171b24;
+      --border: #2a3140;
+      --text: #eef1f7;
+      --muted: #9aa5b8;
+      --accent: #60a5fa;
+      --accent-soft: #1d2d4a;
+      --ok: #34d399;
+      --ok-bg: #112c27;
+      --warn: #fbbf24;
+      --warn-bg: #312511;
+      --danger: #f87171;
+      --danger-bg: #331919;
+      --code-bg: #11151d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+    header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 24px; }
+    h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 14px; }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .btn-primary:hover { filter: brightness(1.06); color: #ffffff; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
+    .search {
+      flex: 1 1 260px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .chip.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .card-title { margin: 0; font-size: 16px; font-weight: 600; }
+    .card-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: var(--muted); }
+    .card-desc { margin: 0; font-size: 13.5px; color: var(--muted); min-height: 40px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .badge-low { background: var(--ok-bg); color: var(--ok); }
+    .badge-medium { background: var(--warn-bg); color: var(--warn); }
+    .badge-high { background: var(--danger-bg); color: var(--danger); }
+    .badge-official { background: var(--accent-soft); color: var(--accent); }
+    .badge-cap { background: var(--code-bg); color: var(--text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 500; }
+    .hash {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11.5px;
+      background: var(--code-bg);
+      padding: 6px 8px;
+      border-radius: 8px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding-top: 6px; }
+    .status { font-size: 13px; color: var(--muted); padding: 24px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>AL-1S Cordis 插件市场</h1>
+        <p class="subtitle">THZH：上吧爱丽丝！官方与社区插件静态索引 · SHA-256 完整性校验 · 四门禁自动化安全审计</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn" href="./registry.json" target="_blank" rel="noreferrer">registry.json</a>
+        <button id="theme-btn" class="btn" type="button">切换明暗</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <input id="search-input" class="search" type="search" placeholder="搜索插件 ID、名称、能力或标签..." />
+    </div>
+    <div id="chips" class="chips"></div>
+    <div id="grid" class="grid"></div>
+    <div id="status" class="status">正在加载 registry.json...</div>
+  </div>
+
+  <script>
+    (() => {
+      const root = document.documentElement
+      const themeBtn = document.getElementById('theme-btn')
+      const searchInput = document.getElementById('search-input')
+      const chipsEl = document.getElementById('chips')
+      const gridEl = document.getElementById('grid')
+      const statusEl = document.getElementById('status')
+
+      let activeCategory = 'all'
+      let registryData = null
+
+      themeBtn.addEventListener('click', () => {
+        const current = root.getAttribute('data-theme')
+        if (current === 'dark') root.setAttribute('data-theme', 'light')
+        else if (current === 'light') root.setAttribute('data-theme', 'dark')
+        else {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          root.setAttribute('data-theme', prefersDark ? 'light' : 'dark')
+        }
+      })
+
+      function makeEl(tag, className, text) {
+        const el = document.createElement(tag)
+        if (className) el.className = className
+        if (text !== undefined) el.textContent = text
+        return el
+      }
+
+      function buildInstallSnippet(plugin) {
+        const repoUrl = registryData.marketplace.repository
+        const safeId = plugin.id
+        return `git clone --depth 1 ${repoUrl}.git "$env:TEMP\\alice-mp"; New-Item -ItemType Directory -Force "$HOME\\.thzh-alice\\plugins" | Out-Null; Copy-Item -Recurse -Force "$env:TEMP\\alice-mp\\plugins\\${safeId}" "$HOME\\.thzh-alice\\plugins\\${safeId}"; Remove-Item -Recurse -Force "$env:TEMP\\alice-mp"`
+      }
+
+      function renderChips() {
+        chipsEl.replaceChildren()
+        const defs = [{ id: 'all', label: '全部' }, ...(registryData.categories || [])]
+        for (const cat of defs) {
+          const btn = makeEl('button', 'chip' + (activeCategory === cat.id ? ' is-active' : ''), cat.label)
+          btn.type = 'button'
+          btn.addEventListener('click', () => {
+            activeCategory = cat.id
+            renderChips()
+            renderCards()
+          })
+          chipsEl.appendChild(btn)
+        }
+      }
+
+      function renderCards() {
+        gridEl.replaceChildren()
+        const q = (searchInput.value || '').trim().toLowerCase()
+        const items = (registryData.plugins || []).filter((p) => {
+          if (activeCategory !== 'all' && p.category !== activeCategory) return false
+          if (!q) return true
+          const hay = [
+            p.id,
+            p.displayName,
+            p.description,
+            p.category,
+            ...(p.tags || []),
+            ...(p.capabilities || []),
+          ].join(' ').toLowerCase()
+          return hay.includes(q)
+        })
+
+        if (items.length === 0) {
+          statusEl.textContent = '没有匹配的插件。'
+          return
+        }
+        statusEl.textContent = `已加载 ${items.length} / ${(registryData.plugins || []).length} 个插件`
+
+        for (const p of items) {
+          const card = makeEl('article', 'card')
+          const head = makeEl('div', 'card-head')
+          const titleWrap = makeEl('div')
+          titleWrap.appendChild(makeEl('h2', 'card-title', p.displayName))
+          titleWrap.appendChild(makeEl('div', 'card-id', `${p.id} · v${p.version}`))
+          head.appendChild(titleWrap)
+
+          const riskClass = p.riskTier === 'high' ? 'badge-high' : p.riskTier === 'medium' ? 'badge-medium' : 'badge-low'
+          const riskLabel = p.riskTier === 'high' ? 'Risk: High' : p.riskTier === 'medium' ? 'Risk: Medium' : 'Risk: Low'
+          head.appendChild(makeEl('span', `badge ${riskClass}`, riskLabel))
+          card.appendChild(head)
+
+          card.appendChild(makeEl('p', 'card-desc', p.description))
+
+          const badges = makeEl('div', 'badges')
+          badges.appendChild(makeEl('span', 'badge badge-official', p.trustLevel))
+          for (const cap of (p.capabilities || [])) {
+            badges.appendChild(makeEl('span', 'badge badge-cap', cap))
+          }
+          card.appendChild(badges)
+
+          const shortDigest = (p.integrity && p.integrity.digest) ? p.integrity.digest.slice(0, 24) + '...' : 'n/a'
+          card.appendChild(makeEl('div', 'hash', `SHA-256: ${shortDigest}`))
+
+          const foot = makeEl('div', 'card-foot')
+          foot.appendChild(makeEl('span', 'card-id', `Alice ${p.engines?.alice || '>=23.0.0'}`))
+          const copyBtn = makeEl('button', 'btn btn-primary', '复制安装命令')
+          copyBtn.type = 'button'
+          copyBtn.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(buildInstallSnippet(p))
+              copyBtn.textContent = '已复制'
+              setTimeout(() => { copyBtn.textContent = '复制安装命令' }, 1500)
+            } catch {
+              copyBtn.textContent = '复制失败'
+              setTimeout(() => { copyBtn.textContent = '复制安装命令' }, 1500)
+            }
+          })
+          foot.appendChild(copyBtn)
+          card.appendChild(foot)
+
+          gridEl.appendChild(card)
+        }
+      }
+
+      searchInput.addEventListener('input', () => {
+        if (registryData) renderCards()
+      })
+
+      fetch('./registry.json')
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          return res.json()
+        })
+        .then((data) => {
+          registryData = data
+          renderChips()
+          renderCards()
+        })
+        .catch((err) => {
+          statusEl.textContent = `加载 registry.json 失败：${err.message}`
+        })
+    })()
+  </script>
+</body>
+</html>

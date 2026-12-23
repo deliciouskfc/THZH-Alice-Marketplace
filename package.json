@@ -1,0 +1,16 @@
+{
+  "name": "thzh-alice-marketplace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "THZH：上吧爱丽丝！AL-1S Cordis 插件市场 —— 官方插件索引注册表、SDK 类型、自动化安全门禁与示例插件",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build:registry": "node scripts/build-registry.mjs",
+    "check:registry": "node scripts/build-registry.mjs --check",
+    "validate": "node scripts/validate-registry.mjs",
+    "test": "node scripts/validate-registry.mjs --strict"
+  }
+}

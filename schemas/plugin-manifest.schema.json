@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/schemas/plugin-manifest.schema.json",
+  "title": "THZH Alice Plugin Manifest",
+  "description": "Manifest schema for AL-1S Cordis plugins (100% compatible with THZH-Alice plugin-loader.mjs plus marketplace metadata).",
+  "type": "object",
+  "required": ["id", "version", "entry"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "description": "Unique plugin identifier."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$",
+      "description": "SemVer plugin version string."
+    },
+    "entry": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Relative ESM entry path inside the plugin directory (must not escape directory)."
+    },
+    "displayName": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "inject": {
+      "oneOf": [
+        {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "optional": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "provides": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Declared capabilities for permission disclosure."
+    },
+    "engines": {
+      "type": "object",
+      "properties": {
+        "alice": { "type": "string", "minLength": 1 },
+        "node": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "category": {
+      "type": "string",
+      "enum": ["security", "network", "observability", "ui", "workflow", "template"],
+      "description": "Marketplace category."
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri"
+    },
+    "repository": {
+      "type": "string",
+      "format": "uri"
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+      }
+    },
+    "riskTier": {
+      "type": "string",
+      "enum": ["low", "medium", "high"],
+      "description": "Declared security risk tier reviewed by marketplace CI."
+    },
+    "trustLevel": {
+      "type": "string",
+      "enum": ["official", "verified", "community"],
+      "description": "Publisher trust badge."
+    }
+  }
+}
