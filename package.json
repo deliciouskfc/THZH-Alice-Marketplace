@@ -11,6 +11,7 @@
     "build:registry": "node scripts/build-registry.mjs",
     "check:registry": "node scripts/build-registry.mjs --check",
     "validate": "node scripts/validate-registry.mjs",
-    "test": "node scripts/validate-registry.mjs --strict"
+    "verify": "node scripts/verify-all.mjs",
+    "test": "node scripts/verify-all.mjs"
   }
 }
