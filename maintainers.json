@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0.0",
+  "official": [
+    "header-guard",
+    "route-tagger",
+    "starter-template"
+  ],
+  "verified": [],
+  "publicKeys": [
+    {
+      "keyId": "thzh-alice-2026-ed25519-1",
+      "algorithm": "ed25519",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAn2CusKUAQiJLRK9LWf04cK3leeU+wAcS5MIMjxNRLIc=\n-----END PUBLIC KEY-----\n"
+    }
+  ]
+}

@@ -7,17 +7,42 @@
  *   node scripts/build-registry.mjs --check  # exit 1 if registry.json is out of sync
  */
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT_DIR = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const PLUGINS_DIR = join(ROOT_DIR, 'plugins')
 const REGISTRY_PATH = join(ROOT_DIR, 'registry.json')
+const MAINTAINERS_PATH = join(ROOT_DIR, 'maintainers.json')
 
 export const REPO_SLUG = 'thomasthzh/THZH-Alice-Marketplace'
 export const REPO_URL = `https://github.com/${REPO_SLUG}`
 export const RAW_BASE_URL = `https://raw.githubusercontent.com/${REPO_SLUG}/main`
+
+export const MAX_PLUGIN_FILES = 64
+export const MAX_PLUGIN_TOTAL_BYTES = 5 * 1024 * 1024
+export const ALLOWED_PLUGIN_EXTS = new Set(['.mjs', '.js', '.json', '.md', '.txt'])
+
+export function loadMaintainers(maintainersPath = MAINTAINERS_PATH) {
+  if (!existsSync(maintainersPath)) {
+    return { schemaVersion: '1.0.0', official: [], verified: [], publicKeys: [] }
+  }
+  const raw = JSON.parse(readFileSync(maintainersPath, 'utf8'))
+  return {
+    schemaVersion: String(raw.schemaVersion || '1.0.0'),
+    official: Array.isArray(raw.official) ? raw.official.map(String) : [],
+    verified: Array.isArray(raw.verified) ? raw.verified.map(String) : [],
+    publicKeys: Array.isArray(raw.publicKeys) ? raw.publicKeys : [],
+  }
+}
+
+export function deriveTrustLevel(pluginId, maintainers) {
+  const m = maintainers || loadMaintainers()
+  if (m.official.includes(pluginId)) return 'official'
+  if (m.verified.includes(pluginId)) return 'verified'
+  return 'community'
+}
 
 export const CATEGORIES = [
   { id: 'security', label: '安全护盾', description: '请求头清理、权限审计与边界防护插件' },
@@ -43,33 +68,72 @@ export function computeFileIntegrity(absPath) {
   }
 }
 
-export function listPluginFiles(dirPath, baseDir = dirPath) {
+function isPathInside(baseReal, targetReal) {
+  const rel = relative(baseReal, targetReal)
+  return Boolean(rel) && !rel.startsWith('..') && resolve(rel) !== targetReal
+}
+
+export function listPluginFiles(dirPath, baseDir = dirPath, baseReal = '') {
+  const rootReal = baseReal || realpathSync(baseDir)
   const out = []
-  for (const name of readdirSync(dirPath).sort()) {
-    if (IGNORED_FILES.has(name)) continue
-    const full = join(dirPath, name)
-    const st = statSync(full)
-    if (st.isDirectory()) {
-      out.push(...listPluginFiles(full, baseDir))
-    } else if (st.isFile()) {
-      const rel = relative(baseDir, full).replace(/\\/g, '/')
-      out.push(rel)
+  let totalBytes = 0
+  const walk = (cur) => {
+    for (const name of readdirSync(cur).sort()) {
+      if (IGNORED_FILES.has(name)) continue
+      const full = join(cur, name)
+      const st = lstatSync(full)
+      if (st.isSymbolicLink()) {
+        throw new Error(`symlink forbidden in plugin directory: ${relative(baseDir, full)}`)
+      }
+      const realFull = realpathSync(full)
+      if (!isPathInside(rootReal, realFull)) {
+        throw new Error(`path escapes plugin directory: ${relative(baseDir, full)}`)
+      }
+      if (st.isDirectory()) {
+        walk(full)
+      } else if (st.isFile()) {
+        const rel = relative(baseDir, full).replace(/\\/g, '/')
+        const ext = extname(rel).toLowerCase()
+        if (!ALLOWED_PLUGIN_EXTS.has(ext)) {
+          throw new Error(`disallowed file extension in plugin: ${rel}`)
+        }
+        totalBytes += st.size
+        out.push(rel)
+        if (out.length > MAX_PLUGIN_FILES) {
+          throw new Error(`plugin exceeds max file count (${MAX_PLUGIN_FILES})`)
+        }
+        if (totalBytes > MAX_PLUGIN_TOTAL_BYTES) {
+          throw new Error(`plugin exceeds max total bytes (${MAX_PLUGIN_TOTAL_BYTES})`)
+        }
+      }
     }
   }
+  walk(dirPath)
   return out.sort()
 }
 
 export function resolveContainedEntry(pluginDir, entry) {
-  const absDir = resolve(pluginDir)
-  const absEntry = resolve(absDir, entry)
-  const rel = relative(absDir, absEntry)
-  if (!rel || rel.startsWith('..') || resolve(rel) === absEntry) {
+  const baseSt = lstatSync(pluginDir)
+  if (baseSt.isSymbolicLink()) {
+    throw new Error(`plugin directory must not be a symlink: ${pluginDir}`)
+  }
+  const realDir = realpathSync(pluginDir)
+  const absEntry = resolve(realDir, entry)
+  if (!isPathInside(realDir, absEntry)) {
     throw new Error(`entry escapes plugin directory: ${entry}`)
   }
   if (!existsSync(absEntry)) {
     throw new Error(`entry file not found: ${entry}`)
   }
-  return absEntry
+  const entrySt = lstatSync(absEntry)
+  if (entrySt.isSymbolicLink() || !entrySt.isFile()) {
+    throw new Error(`entry must be a regular non-symlink file: ${entry}`)
+  }
+  const realEntry = realpathSync(absEntry)
+  if (!isPathInside(realDir, realEntry)) {
+    throw new Error(`entry escapes plugin directory: ${entry}`)
+  }
+  return realEntry
 }
 
 export function buildRegistryObject() {
@@ -77,6 +141,7 @@ export function buildRegistryObject() {
     throw new Error(`plugins directory not found: ${PLUGINS_DIR}`)
   }
 
+  const maintainers = loadMaintainers()
   const dirs = readdirSync(PLUGINS_DIR)
     .filter((name) => !name.startsWith('.') && !name.startsWith('_'))
     .sort()
@@ -85,7 +150,11 @@ export function buildRegistryObject() {
 
   for (const dirName of dirs) {
     const pluginDir = join(PLUGINS_DIR, dirName)
-    if (!statSync(pluginDir).isDirectory()) continue
+    const dirSt = lstatSync(pluginDir)
+    if (dirSt.isSymbolicLink()) {
+      throw new Error(`symlink forbidden in plugins/: ${dirName}`)
+    }
+    if (!dirSt.isDirectory()) continue
 
     const manifestPath = join(pluginDir, 'alice-plugin.json')
     if (!existsSync(manifestPath)) {
@@ -97,6 +166,12 @@ export function buildRegistryObject() {
     if (!id) throw new Error(`missing id in plugins/${dirName}/alice-plugin.json`)
     if (id !== dirName) {
       throw new Error(`plugin directory "${dirName}" must match manifest id "${id}"`)
+    }
+
+    // Derive trustLevel strictly from maintainers.json; never let PR self-declare official/verified.
+    const derivedTrust = deriveTrustLevel(id, maintainers)
+    if (manifest.trustLevel && manifest.trustLevel !== derivedTrust && (manifest.trustLevel === 'official' || manifest.trustLevel === 'verified')) {
+      throw new Error(`plugin "${id}" self-declared trustLevel="${manifest.trustLevel}" but maintainers.json grants "${derivedTrust}"`)
     }
 
     resolveContainedEntry(pluginDir, String(manifest.entry || ''))
@@ -128,7 +203,7 @@ export function buildRegistryObject() {
       author: String(manifest.author || 'community'),
       license: String(manifest.license || 'MIT'),
       riskTier: String(manifest.riskTier || 'low'),
-      trustLevel: String(manifest.trustLevel || 'community'),
+      trustLevel: derivedTrust,
       tags: Array.isArray(manifest.tags) ? manifest.tags.map(String) : [],
       engines: {
         alice: String(manifest.engines?.alice || '>=23.0.0'),
