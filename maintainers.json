@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0.0",
+  "official": [
+    "alice-watching",
+    "header-guard",
+    "route-tagger",
+    "starter-template"
+  ],
+  "verified": [],
+  "publicKeys": [
+    {
+      "keyId": "thzh-alice-2026-ed25519-1",
+      "algorithm": "ed25519",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA1hnT7yGF7j2MgEjekqL4RUOHiZfDUewQc/6c9DPwJE4=\n-----END PUBLIC KEY-----\n"
+    }
+  ]
+}
