@@ -13,6 +13,7 @@
       --text: #151922;
       --muted: #566074;
       --accent: #2563eb;
+      --accent-ink: #ffffff;
       --accent-soft: #e8f0fe;
       --ok: #0f766e;
       --ok-bg: #e6f6f4;
@@ -30,7 +31,8 @@
         --border: #2a3140;
         --text: #eef1f7;
         --muted: #9aa5b8;
-        --accent: #60a5fa;
+        --accent: #a8c7fa;
+        --accent-ink: #062e6f;
         --accent-soft: #1d2d4a;
         --ok: #34d399;
         --ok-bg: #112c27;
@@ -48,6 +50,7 @@
       --text: #151922;
       --muted: #566074;
       --accent: #2563eb;
+      --accent-ink: #ffffff;
       --accent-soft: #e8f0fe;
       --ok: #0f766e;
       --ok-bg: #e6f6f4;
@@ -63,7 +66,8 @@
       --border: #2a3140;
       --text: #eef1f7;
       --muted: #9aa5b8;
-      --accent: #60a5fa;
+      --accent: #a8c7fa;
+      --accent-ink: #062e6f;
       --accent-soft: #1d2d4a;
       --ok: #34d399;
       --ok-bg: #112c27;
@@ -97,8 +101,8 @@
       font-weight: 500;
     }
     .btn:hover { border-color: var(--accent); color: var(--accent); }
-    .btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
-    .btn-primary:hover { filter: brightness(1.06); color: #ffffff; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+    .btn-primary:hover { filter: brightness(1.06); color: var(--accent-ink); }
     .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
     .search {
       flex: 1 1 260px;
@@ -231,7 +235,7 @@
         if (!SAFE_PLUGIN_ID_RE.test(safeId) || !SAFE_REPO_URL_RE.test(repoUrl)) {
           return '# REFUSED: invalid plugin id or repository URL'
         }
-        return `git clone --depth 1 ${repoUrl}.git "$env:TEMP\\alice-mp"; New-Item -ItemType Directory -Force "$HOME\\.thzh-alice\\plugins" | Out-Null; Copy-Item -Recurse -Force "$env:TEMP\\alice-mp\\plugins\\${safeId}" "$HOME\\.thzh-alice\\plugins\\${safeId}"; Remove-Item -Recurse -Force "$env:TEMP\\alice-mp"`
+        return `alice-marketplace:install:${safeId}`
       }
 
       const sigPill = document.getElementById('sig-pill')
@@ -241,13 +245,21 @@
           fetch('./registry.sig.json').then((r) => r.ok ? r.json() : null).catch(() => null),
         ]).then(([maintainers, sig]) => {
           if (!sigPill) return
-          const keyCount = Array.isArray(maintainers?.publicKeys) ? maintainers.publicKeys.length : 0
-          if (sig && sig.algorithm === 'ed25519' && sig.keyId) {
+          const keys = Array.isArray(maintainers?.publicKeys) ? maintainers.publicKeys : []
+          const knownKey = Boolean(sig && sig.algorithm === 'ed25519' && sig.keyId && keys.some((k) => k && k.keyId === sig.keyId && k.algorithm === 'ed25519'))
+          const notExpired = Boolean(sig && sig.expiresAt && Date.parse(sig.expiresAt) > Date.now())
+          if (knownKey && notExpired) {
             sigPill.className = 'badge badge-low'
-            sigPill.textContent = `Ed25519 已签名 · ${sig.keyId} · seq#${sig.seq || '?'}`
+            sigPill.textContent = `Ed25519 密钥匹配 · ${sig.keyId} · seq#${sig.seq || '?'}`
+          } else if (sig && sig.algorithm === 'ed25519' && !knownKey) {
+            sigPill.className = 'badge badge-high'
+            sigPill.textContent = `未知签名密钥 · ${sig.keyId || 'missing'}`
+          } else if (sig && sig.algorithm === 'ed25519' && !notExpired) {
+            sigPill.className = 'badge badge-high'
+            sigPill.textContent = `签名已过期 · seq#${sig.seq || '?'}`
           } else {
             sigPill.className = 'badge badge-medium'
-            sigPill.textContent = `Ed25519 密钥已钉扎 (${keyCount}) · 待签名发布`
+            sigPill.textContent = `Ed25519 公钥已钉扎 (${keys.length}) · 待签名发布`
           }
         }).catch(() => {
           if (sigPill) {

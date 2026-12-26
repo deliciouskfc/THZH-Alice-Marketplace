@@ -24,6 +24,7 @@ import {
   loadMaintainers,
   resolveContainedEntry,
 } from './build-registry.mjs'
+import { verifyRegistrySignature } from './sign-registry.mjs'
 
 const ROOT_DIR = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const PLUGINS_DIR = join(ROOT_DIR, 'plugins')
@@ -362,7 +363,35 @@ function runIsolatedGate4(pluginDir, entryAbs, pluginId) {
   return JSON.parse(lastLine)
 }
 
-export async function validateMarketplace({ rootDir = ROOT_DIR, quiet = false } = {}) {
+export function scanRepoForPrivateKeys(rootDir = ROOT_DIR) {
+  const hits = []
+  const walk = (cur) => {
+    for (const entry of readdirSync(cur, { withFileTypes: true })) {
+      if (entry.name === '.git' || entry.name === 'node_modules') continue
+      const full = join(cur, entry.name)
+      const rel = full.slice(rootDir.length + 1).replace(/\\/g, '/')
+      if (entry.isSymbolicLink()) continue
+      if (entry.isDirectory()) {
+        walk(full)
+      } else if (entry.isFile()) {
+        if (/\.pem$/i.test(entry.name) || /\.(?:key|p12|pfx)$/i.test(entry.name)) {
+          hits.push(`forbidden-key-file:${rel}`)
+          continue
+        }
+        try {
+          const text = readFileSync(full, 'utf8')
+          if (/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(text)) {
+            hits.push(`private-key-material:${rel}`)
+          }
+        } catch {}
+      }
+    }
+  }
+  walk(rootDir)
+  return hits
+}
+
+export async function validateMarketplace({ rootDir = ROOT_DIR, quiet = false, release = false } = {}) {
   const pluginsDir = join(rootDir, 'plugins')
   const registryPath = join(rootDir, 'registry.json')
   const maintainersPath = join(rootDir, 'maintainers.json')
@@ -536,6 +565,38 @@ export async function validateMarketplace({ rootDir = ROOT_DIR, quiet = false } 
   log(`${gate3Fails === 0 ? 'PASS' : 'FAIL'} [Gate 3] Lexical Static Security Audit (Short-Circuit Enabled)`)
   log(`${gate4Fails === 0 ? 'PASS' : 'FAIL'} [Gate 4] Isolated Child-Process Lifecycle (env={}, executions=${gate4Executions})`)
 
+  if (release) {
+    let releaseFails = 0
+    const keyLeaks = scanRepoForPrivateKeys(rootDir)
+    for (const leak of keyLeaks) {
+      releaseFails++
+      errors.push(`[Gate Release] ${leak}`)
+    }
+    const sigPath = join(rootDir, 'registry.sig.json')
+    if (!existsSync(sigPath)) {
+      releaseFails++
+      errors.push('[Gate Release] registry.sig.json missing (required in --release mode)')
+    } else {
+      try {
+        const sigEnvelope = JSON.parse(readFileSync(sigPath, 'utf8'))
+        const sigRes = verifyRegistrySignature({
+          registryRaw: rawRegistry,
+          sigEnvelope,
+          publicKeys: maintainers.publicKeys || [],
+          requireCommitSha: true,
+        })
+        if (!sigRes.ok) {
+          releaseFails++
+          errors.push(`[Gate Release] signature invalid: ${sigRes.error}`)
+        }
+      } catch (err) {
+        releaseFails++
+        errors.push(`[Gate Release] signature parse failed: ${err?.message || err}`)
+      }
+    }
+    log(`${releaseFails === 0 ? 'PASS' : 'FAIL'} [Gate Release] Ed25519 Signature (<=90d, 40-hex commit) & Zero Private Keys`)
+  }
+
   return {
     ok: errors.length === 0,
     errors,
@@ -547,7 +608,8 @@ export async function validateMarketplace({ rootDir = ROOT_DIR, quiet = false } 
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
-  validateMarketplace().then((res) => {
+  const release = process.argv.includes('--release')
+  validateMarketplace({ release }).then((res) => {
     console.log('\nSafety Scorecard:')
     for (const r of res.scorecard) {
       console.log(`  - ${r.id}@${r.version} [trust=${r.trustLevel} risk=${r.riskTier}] integrity=${r.g2} security=${r.g3} lifecycle=${r.g4} effects=${r.effects} leaked=${r.leaked}`)

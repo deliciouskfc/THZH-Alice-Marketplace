@@ -40,11 +40,28 @@ execFileSync(process.execPath, [join(ROOT_DIR, 'scripts', 'validate-registry.mjs
     privateKeyPem: privPem,
     seq: 5,
     keyId,
-    commitSha: 'deadbeef',
+    commitSha: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
     expiresAt: futureIso,
+    requireCommitSha: true,
   })
-  const okRes = verifyRegistrySignature({ registryRaw, sigEnvelope: env, publicKeys: pubKeys, minSeq: 5 })
+  const okRes = verifyRegistrySignature({ registryRaw, sigEnvelope: env, publicKeys: pubKeys, minSeq: 5, cachedSha256: env.registrySha256, requireCommitSha: true })
   assert.equal(okRes.ok, true, `expected valid signature: ${JSON.stringify(okRes)}`)
+
+  // Same seq with different digest rejected (replay-detected)
+  const replayRes = verifyRegistrySignature({ registryRaw, sigEnvelope: env, publicKeys: pubKeys, minSeq: 5, cachedSha256: '0'.repeat(64) })
+  assert.equal(replayRes.ok, false)
+  assert.match(replayRes.error, /^replay-detected/)
+
+  // TTL > 90d rejected
+  const longTtlEnv = { ...env, expiresAt: new Date(Date.now() + 120 * 24 * 3600 * 1000).toISOString() }
+  const longTtlRes = verifyRegistrySignature({ registryRaw, sigEnvelope: longTtlEnv, publicKeys: pubKeys, minSeq: 1 })
+  assert.equal(longTtlRes.ok, false)
+  assert.match(longTtlRes.error, /^signature-ttl-too-long/)
+
+  // Short non-40-hex commitSha rejected
+  const badShaRes = verifyRegistrySignature({ registryRaw, sigEnvelope: { ...env, commitSha: 'deadbeef' }, publicKeys: pubKeys, minSeq: 1, requireCommitSha: true })
+  assert.equal(badShaRes.ok, false)
+  assert.match(badShaRes.error, /^invalid-commit-sha/)
 
   // Tampered registry
   const tamperedRes = verifyRegistrySignature({ registryRaw: registryRaw + '\n ', sigEnvelope: env, publicKeys: pubKeys, minSeq: 1 })
@@ -62,12 +79,13 @@ execFileSync(process.execPath, [join(ROOT_DIR, 'scripts', 'validate-registry.mjs
   assert.equal(rollbackRes.ok, false)
   assert.match(rollbackRes.error, /^rollback-detected/)
 
-  // Expired signature rejected
+  // Expired signature rejected (signed 2m ago with 1m TTL)
   const expiredEnv = signRegistryPayload({
     registryRaw,
     privateKeyPem: privPem,
     seq: 5,
     keyId,
+    nowMs: Date.now() - 120_000,
     expiresAt: new Date(Date.now() - 60_000).toISOString(),
   })
   const expiredRes = verifyRegistrySignature({ registryRaw, sigEnvelope: expiredEnv, publicKeys: pubKeys, minSeq: 1 })

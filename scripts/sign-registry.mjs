@@ -48,7 +48,11 @@ export function computeRegistrySha256(registryRaw) {
   return createHash('sha256').update(normalized, 'utf8').digest('hex')
 }
 
-export function buildSignedEnvelope({ registryRaw, seq, revision = '', keyId, commitSha = '', expiresAt }) {
+export const MAX_SIG_TTL_DAYS = 90
+export const MAX_SIG_TTL_MS = MAX_SIG_TTL_DAYS * 24 * 3600 * 1000
+const COMMIT_SHA_40_RE = /^[0-9a-f]{40}$/i
+
+export function buildSignedEnvelope({ registryRaw, seq, revision = '', keyId, commitSha = '', expiresAt, nowMs = Date.now(), requireCommitSha = false }) {
   const nSeq = Number(seq)
   if (!Number.isInteger(nSeq) || nSeq < 1) {
     throw new Error(`invalid seq (must be positive integer): ${seq}`)
@@ -56,21 +60,32 @@ export function buildSignedEnvelope({ registryRaw, seq, revision = '', keyId, co
   if (!keyId || typeof keyId !== 'string') {
     throw new Error('keyId is required')
   }
-  const exp = expiresAt || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString()
+  const normCommit = String(commitSha || '').trim()
+  if ((requireCommitSha || normCommit) && !COMMIT_SHA_40_RE.test(normCommit)) {
+    throw new Error(`invalid commitSha (must be 40-hex): ${normCommit}`)
+  }
+  const exp = expiresAt || new Date(nowMs + 30 * 24 * 3600 * 1000).toISOString()
+  const expMs = Date.parse(String(exp))
+  if (!Number.isFinite(expMs) || expMs <= nowMs) {
+    throw new Error('expiresAt must be a valid future ISO timestamp')
+  }
+  if (expMs - nowMs > MAX_SIG_TTL_MS + 60_000) {
+    throw new Error(`expiresAt exceeds max TTL of ${MAX_SIG_TTL_DAYS} days`)
+  }
   return {
     schemaVersion: '1.0.0',
     algorithm: 'ed25519',
     keyId,
     seq: nSeq,
     revision: String(revision || `seq-${nSeq}`),
-    commitSha: String(commitSha || ''),
+    commitSha: normCommit,
     expiresAt: String(exp),
     registrySha256: computeRegistrySha256(registryRaw),
   }
 }
 
-export function signRegistryPayload({ registryRaw, privateKeyPem, seq, revision = '', keyId, commitSha = '', expiresAt }) {
-  const payload = buildSignedEnvelope({ registryRaw, seq, revision, keyId, commitSha, expiresAt })
+export function signRegistryPayload({ registryRaw, privateKeyPem, seq, revision = '', keyId, commitSha = '', expiresAt, nowMs = Date.now(), requireCommitSha = false }) {
+  const payload = buildSignedEnvelope({ registryRaw, seq, revision, keyId, commitSha, expiresAt, nowMs, requireCommitSha })
   const message = Buffer.from(canonicalJson(payload), 'utf8')
   const keyObj = createPrivateKey(privateKeyPem)
   const signature = sign(null, message, keyObj).toString('base64')
@@ -85,6 +100,8 @@ export function verifyRegistrySignature({
   sigEnvelope,
   publicKeys = [],
   minSeq = 0,
+  cachedSha256 = '',
+  requireCommitSha = false,
   nowMs = Date.now(),
 }) {
   if (!sigEnvelope || typeof sigEnvelope !== 'object') {
@@ -97,16 +114,29 @@ export function verifyRegistrySignature({
   if (!Number.isInteger(seq) || seq < 1) {
     return { ok: false, error: 'invalid-seq' }
   }
-  if (seq < Number(minSeq || 0)) {
-    return { ok: false, error: `rollback-detected:seq=${seq}<minSeq=${minSeq}` }
+  const normMinSeq = Number(minSeq || 0)
+  if (seq < normMinSeq) {
+    return { ok: false, error: `rollback-detected:seq=${seq}<minSeq=${normMinSeq}` }
+  }
+  const commitSha = String(sigEnvelope.commitSha || '').trim()
+  if (requireCommitSha || commitSha) {
+    if (!COMMIT_SHA_40_RE.test(commitSha)) {
+      return { ok: false, error: `invalid-commit-sha:${commitSha || 'missing'}` }
+    }
   }
   const expMs = Date.parse(String(sigEnvelope.expiresAt || ''))
   if (!Number.isFinite(expMs) || expMs <= nowMs) {
     return { ok: false, error: 'signature-expired' }
   }
+  if (expMs - nowMs > MAX_SIG_TTL_MS + 60_000) {
+    return { ok: false, error: `signature-ttl-too-long:>${MAX_SIG_TTL_DAYS}d` }
+  }
   const expectedSha = computeRegistrySha256(registryRaw)
   if (sigEnvelope.registrySha256 !== expectedSha) {
     return { ok: false, error: 'registry-sha256-mismatch' }
+  }
+  if (cachedSha256 && normMinSeq > 0 && seq === normMinSeq && expectedSha !== cachedSha256) {
+    return { ok: false, error: `replay-detected:seq=${seq}-digest-mismatch` }
   }
   const keyRec = (publicKeys || []).find((k) => k && k.keyId === sigEnvelope.keyId && k.algorithm === 'ed25519')
   if (!keyRec || !keyRec.publicKeyPem) {
@@ -122,7 +152,7 @@ export function verifyRegistrySignature({
     const sigBuf = Buffer.from(signature, 'base64')
     const valid = verify(null, message, pubKey, sigBuf)
     if (!valid) return { ok: false, error: 'invalid-ed25519-signature' }
-    return { ok: true, seq, keyId: sigEnvelope.keyId, registrySha256: expectedSha, expiresAt: sigEnvelope.expiresAt }
+    return { ok: true, seq, keyId: sigEnvelope.keyId, commitSha, registrySha256: expectedSha, expiresAt: sigEnvelope.expiresAt }
   } catch (err) {
     return { ok: false, error: `verify-error:${err?.message || err}` }
   }
@@ -162,14 +192,18 @@ if (isMain) {
     const commitSha = getArg(argv, '--commit', '')
     const days = Number(getArg(argv, '--days', '30'))
     const outPath = getArg(argv, '--out', SIG_PATH)
+    if (!Number.isFinite(days) || days < 1 || days > MAX_SIG_TTL_DAYS) {
+      console.error(`FAIL: --days must be between 1 and ${MAX_SIG_TTL_DAYS}.`)
+      process.exit(1)
+    }
     if (!keyPath || !existsSync(keyPath)) {
       console.error('FAIL: --key <private.pem> is required and must exist.')
       process.exit(1)
     }
     const registryRaw = readFileSync(REGISTRY_PATH, 'utf8')
     const privateKeyPem = readFileSync(keyPath, 'utf8')
-    const expiresAt = new Date(Date.now() + Math.max(1, days) * 24 * 3600 * 1000).toISOString()
-    const env = signRegistryPayload({ registryRaw, privateKeyPem, seq, keyId, commitSha, expiresAt })
+    const expiresAt = new Date(Date.now() + days * 24 * 3600 * 1000).toISOString()
+    const env = signRegistryPayload({ registryRaw, privateKeyPem, seq, keyId, commitSha, expiresAt, requireCommitSha: Boolean(commitSha) })
     writeFileSync(resolve(outPath), JSON.stringify(env, null, 2) + '\n', 'utf8')
     console.log(`OK: wrote signed envelope (seq=${env.seq}, keyId=${env.keyId}) -> ${outPath}`)
     process.exit(0)
@@ -177,6 +211,8 @@ if (isMain) {
 
   if (argv.includes('--verify')) {
     const minSeq = Number(getArg(argv, '--min-seq', '0'))
+    const cachedSha256 = getArg(argv, '--cached-sha', '')
+    const requireCommitSha = argv.includes('--release')
     const sigPath = getArg(argv, '--sig', SIG_PATH)
     if (!existsSync(sigPath)) {
       console.error(`FAIL: signature file not found: ${sigPath}`)
@@ -190,6 +226,8 @@ if (isMain) {
       sigEnvelope,
       publicKeys: maintainers.publicKeys || [],
       minSeq,
+      cachedSha256,
+      requireCommitSha,
     })
     if (!res.ok) {
       console.error(`FAIL: ${res.error}`)

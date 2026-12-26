@@ -1,6 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "official": [
+    "alice-watching",
     "header-guard",
     "route-tagger",
     "starter-template"
@@ -10,7 +11,7 @@
     {
       "keyId": "thzh-alice-2026-ed25519-1",
       "algorithm": "ed25519",
-      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAn2CusKUAQiJLRK9LWf04cK3leeU+wAcS5MIMjxNRLIc=\n-----END PUBLIC KEY-----\n"
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA1hnT7yGF7j2MgEjekqL4RUOHiZfDUewQc/6c9DPwJE4=\n-----END PUBLIC KEY-----\n"
     }
   ]
 }
