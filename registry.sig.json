@@ -2,10 +2,10 @@
   "schemaVersion": "1.0.0",
   "algorithm": "ed25519",
   "keyId": "thzh-alice-2026-ed25519-1",
-  "seq": 3,
-  "revision": "seq-3",
-  "commitSha": "b597b905e781a570a83f4a5deeb8c09f1c2aca70",
-  "expiresAt": "2027-02-24T13:07:33.918Z",
-  "registrySha256": "576bb3b3b3de58cc622efc65ce927d0645d897af4b6098925a92a6d53d6dcfd2",
-  "signature": "5R7KdeBfnDICNSac4c7ua9DlJGDgyXK64hRpyWMUVm99RtxMGRE2W4OD5PPW/lzxSreuUGF+4lSjG0+3m4HHDQ=="
+  "seq": 4,
+  "revision": "seq-4",
+  "commitSha": "50b6f5d6d43b361a5e0752c26bbd48b2cb3f318a",
+  "expiresAt": "2027-02-24T13:45:10.225Z",
+  "registrySha256": "23c80d7c30270a8c536bc6d44ae2e6dcc8961b30d8eb80001cc0922c660ff83b",
+  "signature": "bciUdJbkTFa+k9sfbhsMi2hz+N+KskJQ0JgZ0vK4pWBVpIqUWNSc/k89WhquEQU0SExyS9Y1rpLs+LW9EqQjBA=="
 }
