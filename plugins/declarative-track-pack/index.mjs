@@ -45,10 +45,14 @@ export default {
       ctx.effect(() => ctx.pipeline.registerTrack({
         id: `${name}:${r.id}`,
         owner: name,
+        kind: r.id,
         priority: 100,
-        match: (text) => String(text || '').startsWith(r.prefix),
-        buildPlan: (text) => ({ encodedPrompt: String(text || '') }),
-        decodePairs: r.decodePairs,
+        spec: {
+          version: 1,
+          match: { kind: 'prefix', literals: [r.prefix] },
+          decodePairs: r.decodePairs,
+          fstOptions: { cleanCjkSpaces: false },
+        },
       }))
     }
   },

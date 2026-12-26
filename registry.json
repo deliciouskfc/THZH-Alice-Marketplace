@@ -149,7 +149,7 @@
       },
       "integrity": {
         "algorithm": "sha256",
-        "digest": "1d723d4121c6f0588f8d61e70b285263317dfc02024133123b9dedc2514e0e04",
+        "digest": "4cd43dd7d33d56a08f6670dae18ba20b0745e80c842c28b64d5b97bf4e6ba8ca",
         "files": [
           {
             "path": "alice-plugin.json",
@@ -158,8 +158,8 @@
           },
           {
             "path": "index.mjs",
-            "sha256": "a3ff15d1546966b0f4dcebf711c7c33631d735edaa45e44447159136550219b9",
-            "bytes": 1716
+            "sha256": "876987f9e0cdcef3b1fddf4d9d1378f568678cf47518755023d9c0533e17b25b",
+            "bytes": 1759
           },
           {
             "path": "tracks.json",
