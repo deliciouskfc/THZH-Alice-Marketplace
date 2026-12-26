@@ -1,10 +1,4 @@
-* text=auto eol=lf
-*.mjs text eol=lf
-*.js text eol=lf
-*.json text eol=lf
-*.d.ts text eol=lf
-*.md text eol=lf
-*.yml text eol=lf
-*.yaml text eol=lf
-*.html text eol=lf
-*.css text eol=lf
+registry.json text eol=lf
+registry.sig.json text eol=lf
+plugins/**/*.mjs text eol=lf
+plugins/**/*.json text eol=lf

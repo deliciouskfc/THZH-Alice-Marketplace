@@ -1,0 +1,33 @@
+{
+  "id": "declarative-track-pack",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "entry": "./index.mjs",
+  "displayName": "Literal Formatting Tracks",
+  "description": "Opt-in pure JSON declarative FST literal unit and arrow formatting tracks.",
+  "category": "workflow",
+  "author": "THZH",
+  "license": "MIT",
+  "riskTier": "low",
+  "engines": {
+    "alice": ">=24.1.0",
+    "node": ">=22.12.0"
+  },
+  "inject": ["pipeline", "ui"],
+  "capabilities": ["pipeline:track", "ui:tab", "ui:card", "ui:command"],
+  "configSchema": {
+    "v": 1,
+    "fields": [
+      {
+        "key": "tracks",
+        "type": "tracks",
+        "label": "Enabled Tracks",
+        "options": [
+          ["units", "Units"],
+          ["arrows", "Arrows"]
+        ],
+        "default": ["units", "arrows"]
+      }
+    ]
+  }
+}

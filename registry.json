@@ -115,6 +115,61 @@
       }
     },
     {
+      "id": "declarative-track-pack",
+      "displayName": "Literal Formatting Tracks",
+      "description": "Opt-in pure JSON declarative FST literal unit and arrow formatting tracks.",
+      "version": "1.0.0",
+      "category": "workflow",
+      "author": "THZH",
+      "license": "MIT",
+      "riskTier": "low",
+      "trustLevel": "official",
+      "tags": [],
+      "engines": {
+        "alice": ">=24.1.0",
+        "node": ">=22.12.0"
+      },
+      "inject": [
+        "pipeline",
+        "ui"
+      ],
+      "provides": [],
+      "capabilities": [
+        "pipeline:track",
+        "ui:tab",
+        "ui:card",
+        "ui:command"
+      ],
+      "source": {
+        "type": "in-repo",
+        "repo": "thomasthzh/THZH-Alice-Marketplace",
+        "path": "plugins/declarative-track-pack",
+        "entry": "./index.mjs",
+        "manifestUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/declarative-track-pack/alice-plugin.json"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "1d723d4121c6f0588f8d61e70b285263317dfc02024133123b9dedc2514e0e04",
+        "files": [
+          {
+            "path": "alice-plugin.json",
+            "sha256": "9c26b49d2726e66434e2d4f2e1336953b9791dab5839f3692f995885b4c41762",
+            "bytes": 799
+          },
+          {
+            "path": "index.mjs",
+            "sha256": "a3ff15d1546966b0f4dcebf711c7c33631d735edaa45e44447159136550219b9",
+            "bytes": 1716
+          },
+          {
+            "path": "tracks.json",
+            "sha256": "b0c75e1da9a09f52df11261ea550b130db5644f9e17e66ae9a74718e90f9b1a7",
+            "bytes": 264
+          }
+        ]
+      }
+    },
+    {
       "id": "header-guard",
       "displayName": "Header Guard 请求头卫士",
       "description": "在 pre-route 阶段剥离敏感调试头并注入自定义标识头，支持热配置更新与卸载自动回收。",

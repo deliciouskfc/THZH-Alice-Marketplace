@@ -316,6 +316,16 @@ function createMockCtx(pluginId) {
       return () => {};
     },
     provide(serviceName, impl) { return track(maps.services, serviceName, impl); },
+    on(_event, _fn) { return () => {}; },
+    setInterval(_fn, _ms) { return () => {}; },
+    setTimeout(_fn, _ms) { return () => {}; },
+    storage: {
+      async get() { return undefined; },
+      async set() { return true; },
+      async delete() { return false; },
+      async keys() { return []; },
+      async clear() { return true; },
+    },
     log() {},
   };
   return {
@@ -339,7 +349,7 @@ if (typeof def.getMetrics === 'function') {
   if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) throw new Error('getMetrics() must return a plain object');
 }
 if (typeof def.onConfigUpdate === 'function') {
-  def.onConfigUpdate(def.defaultConfig || {}, mock.ctx);
+  def.onConfigUpdate(def.defaultConfig || {}, def.defaultConfig || {}, mock.ctx);
 }
 mock.disposeAll();
 const disposed = mock.getState();

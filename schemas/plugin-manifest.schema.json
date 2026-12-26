@@ -12,6 +12,11 @@
       "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
       "description": "Unique plugin identifier."
     },
+    "apiVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "Frozen AL-1S Cordis Plugin SDK version."
+    },
     "version": {
       "type": "string",
       "minLength": 1,
@@ -111,6 +116,35 @@
       "type": "string",
       "enum": ["official", "verified", "community"],
       "description": "Publisher trust badge."
+    },
+    "configSchema": {
+      "type": "object",
+      "required": ["v", "fields"],
+      "properties": {
+        "v": { "type": "integer", "const": 1 },
+        "fields": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": ["key", "type", "label"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "type": { "type": "string", "enum": ["boolean", "number", "string", "select", "secret", "tracks"] },
+              "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "description": { "type": "string", "maxLength": 140 },
+              "default": {},
+              "min": { "type": "number" },
+              "max": { "type": "number" },
+              "step": { "type": "number" },
+              "maxLength": { "type": "integer", "minimum": 1, "maximum": 4096 },
+              "options": { "type": "array", "maxItems": 64 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
     }
   }
 }
