@@ -173,6 +173,147 @@
       }
     },
     {
+      "id": "kexu-sis",
+      "displayName": "课序 · 港中深 SIS 排课助手",
+      "description": "从港中深教务处读取修读计划，挑选体育与选修，按时间和关联班排课。支持预选课表导入、购物车比对，连接本机 SIS 浏览器后可加车并验证。",
+      "version": "1.0.0",
+      "category": "workflow",
+      "author": "deliciouskfc",
+      "license": "MIT",
+      "riskTier": "medium",
+      "trustLevel": "community",
+      "tags": [
+        "CUHK-Shenzhen",
+        "SIS",
+        "课表",
+        "排课",
+        "购物车"
+      ],
+      "engines": {
+        "alice": ">=23.1.0",
+        "node": ">=22.0.0"
+      },
+      "inject": {
+        "required": [],
+        "optional": [
+          "ui",
+          "http"
+        ]
+      },
+      "provides": [
+        "kexuSis"
+      ],
+      "capabilities": [
+        "ui:card",
+        "ui:status-pill",
+        "ui:command",
+        "http:route",
+        "service:kexuSis",
+        "network:registry.cuhk.edu.cn",
+        "sis:inspect",
+        "sis:cart",
+        "sis:validate"
+      ],
+      "source": {
+        "type": "in-repo",
+        "repo": "thomasthzh/THZH-Alice-Marketplace",
+        "path": "plugins/kexu-sis",
+        "entry": "./index.mjs",
+        "manifestUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/kexu-sis/alice-plugin.json"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "97c46da90fa0f31d0ccf7b7aa748b54ddd9408657575e88d0a628880583ff2d3",
+        "files": [
+          {
+            "path": "README.md",
+            "sha256": "69004b408853e7ccd4c5a1471df78169bb52d50a9353e92a450d9eb01b621bcb",
+            "bytes": 10622
+          },
+          {
+            "path": "alice-plugin.json",
+            "sha256": "4a3f379b217606fe7a173dd1c9effb0d32ebb89236cd572810c3ecad6df5f3a4",
+            "bytes": 962
+          },
+          {
+            "path": "board.mjs",
+            "sha256": "038651aa00e77aacec553b6ebbe673fd0d937bca03192d78cccd8acc05aee08b",
+            "bytes": 11516
+          },
+          {
+            "path": "cart.mjs",
+            "sha256": "047edab698ec661c1c43af0469824a03bd1e57d2fcb5d4729d3a02ce65e496b3",
+            "bytes": 44237
+          },
+          {
+            "path": "catalogue.mjs",
+            "sha256": "d115e84a898dae9278f930f342d774f31eca335fbf7bfebd88684ca837e2eb3e",
+            "bytes": 7643
+          },
+          {
+            "path": "choices.mjs",
+            "sha256": "df2740ec512114472892c8954c8ee9a83b57e3796e1e5eb195af469b3d646b92",
+            "bytes": 4397
+          },
+          {
+            "path": "curriculum.mjs",
+            "sha256": "365aca5ec645a98c8c37e55cebdbd8cffcc2b27f8dcb371371bf4a5808992e1e",
+            "bytes": 21718
+          },
+          {
+            "path": "draft.mjs",
+            "sha256": "e7c626be1eafc0cc4662e20a79c9f3895f25481155b289a8a4a6c056a4aaae49",
+            "bytes": 10987
+          },
+          {
+            "path": "index.mjs",
+            "sha256": "bf546816cf4bebdecc2597fca1370095395ba6e77a6c2d53d5fa09458eee81c4",
+            "bytes": 7196
+          },
+          {
+            "path": "plan.mjs",
+            "sha256": "8e146e0402c2a7607093776fe6be3aa1a20d296db9f06ca688b3b930307c15f2",
+            "bytes": 20942
+          },
+          {
+            "path": "planner.mjs",
+            "sha256": "b52e2d7d7fca9a39164b753985b0df43e6bd7194fcc2865a659f8e9f0bb4af86",
+            "bytes": 10512
+          },
+          {
+            "path": "plugin.test.mjs",
+            "sha256": "049e1dd11874b8e3873a49707d7f599fbe43179df9e0523946556c7cf8bbeca7",
+            "bytes": 14509
+          },
+          {
+            "path": "registry.mjs",
+            "sha256": "55eb13aae1e83755c9ecfab9a300f0c86a8093a5d505c206dd4aa65c5c00fe4b",
+            "bytes": 10267
+          },
+          {
+            "path": "requirements.json",
+            "sha256": "6d5dca5c24b47b3d31c0caed3516097bf5e89598c1b5ab659ceb829237f4358f",
+            "bytes": 419351
+          },
+          {
+            "path": "routes.mjs",
+            "sha256": "971204ebc69fd985112bc096a4ac6878abab71b0b890a38e1c20b9a7da1a132b",
+            "bytes": 3626
+          },
+          {
+            "path": "schedule.mjs",
+            "sha256": "d31f30d82f60864feab007b9e838637c650b31570a713234cbef0ea783f8f7a0",
+            "bytes": 13559
+          },
+          {
+            "path": "sis-page.mjs",
+            "sha256": "742e0126b06e1933504e1b7b95d2bc3e3125ceb15042457cd7ddaae40c28cc51",
+            "bytes": 42345
+          }
+        ]
+      }
+    },
+    {
       "id": "route-tagger",
       "displayName": "Route Tagger 路由标签器",
       "description": "按路径前缀与 Agent 为请求打上可观测标签，并在可选 http 服务就绪时动态挂载统计端点。",
