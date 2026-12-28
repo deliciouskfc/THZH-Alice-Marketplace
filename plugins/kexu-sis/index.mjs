@@ -1,3 +1,4 @@
+import { teachers, byTeacher } from './teachers.mjs'
 import { parseSelection } from './draft.mjs'
 import { id, createBoard } from './board.mjs'
 import { parsePlan, compareCart, preferences, schedule, checkTerm, ensure, object } from './planner.mjs'
@@ -9,7 +10,7 @@ import { CartTask } from './cart.mjs'
 import { browserBridge, plannerTask } from './catalogue.mjs'
 import facts from './requirements.json' with { type: 'json' }
 
-const version = '1.0.0'
+const version = '1.1.0'
 const defaults = { major: '金融工程', year: 2026, term: '2620', filters: {} }
 
 function settings(input) {
@@ -103,6 +104,8 @@ function mount(ctx, config) {
   const api = Object.freeze({
     version,
     parsePlan: use('parsed', parsePlan),
+    teachers,
+    byTeacher,
     parseSelection: use('parsed', parseSelection),
     compareCart: use('compared', compareCart),
     schedule: use('scheduled', (input) => (input?.present === true ? board.show(input) : schedule(input))),
@@ -196,7 +199,7 @@ export function createPlugin() {
     displayName: '课序 · 港中深 SIS 排课助手',
     category: 'external',
     version,
-    description: '根据港中深本科修读计划和开课班次排课，核对预选课表与购物车。',
+    description: '按港中深修读计划、授课老师和时间偏好排课，核对预选课表与购物车。',
     inject: { required: [], optional: ['ui', 'http'] },
     provides: ['kexuSis'],
     defaultConfig: { ...defaults, filters: {} },

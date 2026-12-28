@@ -1,6 +1,7 @@
 import { findMajor } from './curriculum.mjs'
 import { prepareSchedule, solvePrepared, preferences, ensure } from './planner.mjs'
-import { days, hm } from './schedule.mjs'
+import { days, hm, kind, open, slots, reason } from './schedule.mjs'
+import * as T from './teachers.mjs'
 import { createDraft } from './draft.mjs'
 import { termName } from './plan.mjs'
 
@@ -20,7 +21,16 @@ export function example(term, sport = 0) {
       section: 'L0' + (i + 1),
       nbr: String(base + i),
       status: 'Open',
-      meetings: [{ time }],
+      meetings: [
+        {
+          time,
+          teacher: (base === 9001
+            ? ['叶青', '叶青', '林知夏']
+            : base === 9011
+              ? ['陆遥', '何川', '程云']
+              : ['陈澄', '周岚'])[i],
+        },
+      ],
     })),
   })
   const math = course('AAA1001', 9001, ['MoWe 08:30-09:50', 'MoWe 10:30-11:50', 'TuTh 13:30-14:50'])
@@ -29,7 +39,7 @@ export function example(term, sport = 0) {
     section: 'T01',
     nbr: '9004',
     status: 'Open',
-    meetings: [{ time: 'We 15:30-16:20' }],
+    meetings: [{ time: 'We 15:30-16:20', teacher: '吴桐' }],
   })
   math.links = Object.fromEntries(['9001', '9002', '9003'].map((n) => [n, { tut: ['9004'], lab: [] }]))
   return [
@@ -80,7 +90,94 @@ export function createBoard(ctx, haveHttp) {
     majors = [],
     ix = 0,
     sport = 0,
+    focus = 0,
     revision = 0
+
+  // Each page corresponds to one course component. Cycling a lecturer keeps
+  // the other courses, their instructors and the time filters intact.
+  function pages() {
+    return request.records.flatMap((record) =>
+      T.components.flatMap((type) => {
+        const rows = record.rows.filter((row) => kind(row) === type)
+        const people = T.byTeacher(rows)
+        const key = T.teacherKey(type)
+        const selected = request.locks[record.code]?.[key] || ''
+        if (!people.length && !selected) return []
+        return [{ record, type, key, people, selected }]
+      }),
+    )
+  }
+  function instructorCard(p) {
+    const groups = pages()
+    if (!groups.length) return null
+    const { record, type, people, selected } = groups[focus % groups.length]
+    const { code } = record
+    const chosen = people.findIndex((v) => T.keyOf(v.name) === T.keyOf(selected))
+    const item = p?.items.find((v) => v.code === code)
+    const actual = record.rows.find(
+      (v) => v.section === item?.[type === 'main' ? 'section' : type] && kind(v) === type,
+    )
+    function describe(row) {
+      const times = slots(row)
+      const issue = !open(row)
+        ? '不可选'
+        : !times.length
+          ? '时间待定'
+          : times.map((t) => reason(t, request.filters)).find(Boolean) || ''
+      const first = times[0]
+      const same = first ? times.filter((t) => t.start === first.start && t.end === first.end) : []
+      const weekday = same.length ? '周' + [...new Set(same.map((t) => days[t.day].slice(1)))].join('、') : ''
+      const hour = first
+        ? weekday + ' ' + hm(first.start) + '–' + hm(first.end) + (same.length < times.length ? ' 等' : '')
+        : ''
+      return { summary: [row.section, hour, issue].filter(Boolean).join(' '), issue }
+    }
+    const pageSize = 9
+    const start = Math.floor(Math.max(0, chosen) / pageSize) * pageSize
+    const fields = [field('老师限制', selected || '不限老师', selected ? 'accent' : 'muted')]
+    if (actual)
+      fields.push(
+        field('本方案', actual.section + ' · ' + (T.teachers(actual).join('、') || '老师待定'), 'ok'),
+      )
+    if (selected && chosen < 0) fields.push(field('待核对', '未在当前目录找到这位老师。', 'warn'))
+    for (const { name, rows } of people.slice(start, start + pageSize)) {
+      const matches = rows.map(describe)
+      const active = T.keyOf(name) === T.keyOf(selected)
+      const details =
+        matches
+          .slice(0, 3)
+          .map((v) => v.summary)
+          .join(' · ') + (rows.length > 3 ? ' 等 ' + rows.length + ' 班' : '')
+      const number = String(people.findIndex((v) => v.name === name) + 1).padStart(2, '0')
+      fields.push(
+        field(
+          number,
+          (active ? '✓ ' : '') + name + ' · ' + details,
+          active ? 'accent' : matches.every((v) => v.issue) ? 'warn' : 'muted',
+        ),
+      )
+    }
+    return {
+      title: '选老师 · ' + code + ' ' + T.componentLabel[type],
+      subtitle:
+        (focus % groups.length) +
+        1 +
+        ' / ' +
+        groups.length +
+        ' 组 · ' +
+        people.length +
+        ' 位老师。切换后按当前时间条件重排，同一老师的班次自动搭配。',
+      badge: selected ? '已指定' : '不限老师',
+      badgeTone: selected ? 'accent' : 'muted',
+      fields,
+      actions: [
+        ...(groups.length > 1 ? [action('teacherGroup', '换课程或课型')] : []),
+        ...(people.length ? [action('teacherPrev', '上一位'), action('teacherNext', '下一位')] : []),
+        action('teacherAny', '不限老师'),
+      ],
+    }
+  }
+
   function paint() {
     if (!ctx.ui?.registerCard) return
     let card = idle(config)
@@ -175,6 +272,10 @@ export function createBoard(ctx, haveHttp) {
         ),
         actions: sports.map((name, i) => action('pick' + i, name)),
       })
+    if (pane === 'demo' || pane === 'schedule') {
+      const instructors = instructorCard(result.plans[ix])
+      if (instructors) cards.push(instructors)
+    }
     const disposers = []
     try {
       for (const [i, c] of cards.entries()) {
@@ -203,11 +304,12 @@ export function createBoard(ctx, haveHttp) {
     paint()
     return { summary: config.major + ' · ' + termName(config.term) }
   }
-  function show(input, demo = false, incomplete = false) {
+  function show(input, demo = false, incomplete = false, selectedGroup = 0) {
     const checked = prepareSchedule(input)
     const next = solvePrepared(checked)
     revision++
     request = checked
+    focus = selectedGroup
     study = draft = undefined
     result = structuredClone({ ...next, incomplete })
     pane = demo ? 'demo' : 'schedule'
@@ -295,6 +397,38 @@ export function createBoard(ctx, haveHttp) {
         paint()
         return { summary: '方案 ' + (ix + 1) + ' / ' + result.plans.length }
       }
+      if (['teacherGroup', 'teacherPrev', 'teacherNext', 'teacherAny'].includes(name)) {
+        const groups = pages()
+        ensure(groups.length, '本次班次没有公布老师。')
+        if (name === 'teacherGroup') {
+          revision++
+          focus = (focus + 1) % groups.length
+          paint()
+          return {
+            summary: groups[focus].record.code + ' · ' + T.componentLabel[groups[focus].type] + '老师',
+          }
+        }
+        const { record, type, key, selected, people } = groups[focus % groups.length]
+        const locks = structuredClone(request.locks)
+        const pinned = (locks[record.code] ??= {})
+        let notice = ''
+        if (name === 'teacherAny') delete pinned[key]
+        else {
+          ensure(people.length, '这门课未公布老师。')
+          const i = people.findIndex((v) => T.keyOf(v.name) === T.keyOf(selected))
+          const step = name === 'teacherNext' ? 1 : -1
+          const next = people[((i === -1 && step < 0 ? 0 : i) + step + people.length) % people.length]
+          if (pinned[type] && !next.rows.some((x) => x.section === pinned[type])) {
+            notice = '已解除 ' + pinned[type] + ' 的班次限制。'
+            delete pinned[type]
+          }
+          pinned[key] = next.name
+        }
+        const output = show({ ...request, locks }, demo, result.incomplete, focus)
+        return {
+          summary: notice + record.code + ' · ' + (pinned[key] || '不限老师') + ' · ' + output.summary,
+        }
+      }
       const f = preferences(result.filters)
       let records = request.records
       if (name === 'early') f.early = !f.early
@@ -303,7 +437,12 @@ export function createBoard(ctx, haveHttp) {
         sport = Number(name.at(-1))
         records = example(request.term, sport)
       } else throw Error('请刷新当前卡片。')
-      const next = show({ ...request, records, filters: f }, demo, result.incomplete)
+      // Switching sports can remove a course code. Do not apply its teacher
+      // lock to a different sport or drop constraints for unrelated courses.
+      const locks = Object.fromEntries(
+        Object.entries(request.locks).filter(([code]) => records.some((r) => r.code === code)),
+      )
+      const next = show({ ...request, records, filters: f, locks }, demo, result.incomplete, focus)
       return { summary: next.summary }
     },
     exportDraft() {

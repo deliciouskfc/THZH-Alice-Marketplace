@@ -1,3 +1,4 @@
+import * as T from './teachers.mjs'
 import { CartTask } from './cart.mjs'
 import { sisPage } from './sis-page.mjs'
 import { term as termOf } from './plan.mjs'
@@ -51,7 +52,14 @@ export function browserBridge(page) {
     const { key, value, stamp, planning } = args
     if (op === 'act' && planning === true && /^pick\d+$/.test(key)) previewing = true
     try {
-      return await page.evaluate(sisPage, { op, key, value, stamp, planning: planning === true })
+      return await page.evaluate(sisPage, {
+        op,
+        key,
+        value,
+        stamp,
+        planning: planning === true,
+        checkTeachers: args.checkTeachers === true,
+      })
     } catch {
       // Navigation can race a read. Never replay a click after a page change.
       if (op === 'scan') return { type: page.isClosed() ? 'closed' : 'busy' }
@@ -148,7 +156,7 @@ export function plannerTask(bridge, notify, timing, present) {
           kind: component,
           status,
           selectable: !!key || kind({ section, kind: component }) !== 'main',
-          meetings: (meetings || []).map(({ time, period }) => ({ time, period })),
+          meetings: (meetings || []).map(({ time, period, teacher }) => ({ time, period, teacher })),
         }))
       }
       for (const code of codes) {
@@ -158,7 +166,10 @@ export function plannerTask(bridge, notify, timing, present) {
         records.push(record)
         if (!rows.some((r) => kind(r) !== 'main')) continue
         const pin = input.locks?.[code]?.main
-        for (const main of rows.filter((r) => kind(r) === 'main' && open(r) && (!pin || pin === r.section))) {
+        const teacher = input.locks?.[code]?.teacher
+        for (const main of rows.filter(
+          (r) => kind(r) === 'main' && open(r) && (!pin || pin === r.section) && T.teaches(r, teacher),
+        )) {
           const times = slots(main)
           if (!times.length || times.some((t) => reason(t, filters))) continue
           if (probes >= 24) {

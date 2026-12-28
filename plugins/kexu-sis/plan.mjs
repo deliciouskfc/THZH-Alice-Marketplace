@@ -1,3 +1,4 @@
+import * as T from './teachers.mjs'
 /* Pure parser for one selected timetable. No evaluation of formulas or imported code. */
 const clean = (v) =>
   String(v == null ? '' : v)
@@ -15,6 +16,33 @@ const courseScan = /(?<![A-Z0-9])([A-Z]{2,6})[ \t-]*(\d{3,5}[A-Z]{0,2})(?![A-Z0-
 const reserved =
   /^(?:TERM|YEAR|NO|NUM|CLASS|NBR|CODE|ROOM|CREDIT|TIME|AY|SEM|DAY|WEEK|VENUE|WKS|SEC|RM|GPA|WEEKLY|MON|TUE|WED|THU|FRI|SAT|SUN|ISBN|PAGE|ID|TEACH|START|STOP|END|DATE|MAJOR|UNITS|LECT|TUT|LAB|TITLE|STUDENT|SIS|CAMPUS|SESSION|BLOCK)$/
 const alias = {
+  teacher: [
+    '老师',
+    '教师',
+    '授课教师',
+    '任课教师',
+    '任课老师',
+    '授课老师',
+    '讲课老师',
+    '主讲教师',
+    '主讲老师',
+    'teacher',
+    'instructor',
+    'lecturer',
+    'lectureteacher',
+    'lectureinstructor',
+  ],
+  tutTeacher: [
+    '辅导老师',
+    '辅导教师',
+    '辅导班老师',
+    'tutTeacher',
+    'tutorialteacher',
+    'tutorialinstructor',
+    'tutinstructor',
+    'tutor',
+  ],
+  labTeacher: ['实验老师', '实验教师', '实验班老师', 'labTeacher', 'labinstructor', 'laboratoryinstructor'],
   code: [
     '课程代码',
     '课程编码',
@@ -161,11 +189,12 @@ function normal(o) {
   item.section = section(o.section)
   item.nbr = num(o.nbr)
   for (const k of ['tut', 'lab']) item[k] = /^\d+(\.0+)?$/.test(clean(o[k])) ? num(o[k]) : section(o[k])
+  Object.assign(item, T.teacherPins(o))
   item.wait = o.wait === true || /^(Y|YES|TRUE|1|是|允许|候补|√)$/i.test(clean(o.wait))
   return item
 }
 function errors(o) {
-  const e = []
+  const e = T.validatePins(o)
   if (!o.code && !o.nbr) e.push('缺少课程代码或数字班号')
   if (o.code && (!codeRe.test(o.code) || reserved.test(o.code.replace(/\d.*$/, ''))))
     e.push('课程代码格式不正确')
@@ -227,6 +256,24 @@ function csv(text, sep) {
   rows.push(row)
   return rows
 }
+function ocrHints(s) {
+  const fix = (t) => t.replace(/[OI|]/g, (v) => (v === 'O' ? '0' : '1')).replace(/\s/g, '')
+  return up(s)
+    .replace(/(20\d\d)\s*[•·.一]\s*(\d\d)/g, '$1-$2')
+    .replace(/(?<![A-Z0-9])([A-Z]{3})\s*((?:[\dIO|]\s*){3}[\dIO|])([A-Z]?)(?![A-Z0-9])/g, (m, x, y, z) => {
+      if (
+        reserved.test(x) ||
+        (!/\d/.test(y) &&
+          !/^(?:MAT|CSC|ECE|DDA|PHY|ENG|ACT|BIO|CHM|STA|ECO|FIN|MGT|MKT|GEB|GEA|GEC|GED|GEF|DSA|ERG|CHN|MED|BME|BCH)$/.test(
+            x,
+          ))
+      )
+        return m
+      return x + fix(y) + z
+    })
+    .replace(/(?<![A-Z0-9])([LTPB])\s*([OI|\d]\s*[OI|\d])(?![A-Z0-9])/g, (m, x, y) => x + fix(y))
+    .replace(/\(\s*([0-9IO|]{3,5})\s*\)/g, (m, n) => '(' + fix(n) + ')')
+}
 function parse(input, kind = 'text') {
   let items = [],
     issues = [],
@@ -262,7 +309,7 @@ function parse(input, kind = 'text') {
       fail(where + e.join('，'))
       return
     }
-    if (items.some((q) => fields.every((k) => q[k] === o[k]) && q.wait === o.wait)) {
+    if (items.some((q) => fields.every((k) => q[k] === o[k]) && T.samePins(q, o) && q.wait === o.wait)) {
       dupes++
       return
     }
@@ -277,7 +324,12 @@ function parse(input, kind = 'text') {
     let o = {}
     for (const [k, v] of Object.entries(r)) {
       const key = keyOf(k)
-      if (!key || !clean(v)) continue
+      if (!key || v == null) continue
+      if (T.teacherKeys.includes(key) && typeof v !== 'string') {
+        fail(where + '老师栏请填写一位老师的完整姓名')
+        return
+      }
+      if (!clean(v)) continue
       if (typeof v === 'object') {
         fail(where + '「' + k + '」里有多个候选，请先选定班次')
         return
@@ -295,7 +347,7 @@ function parse(input, kind = 'text') {
       if (p) careers.add(p)
       else fail(where + '课程层次无法识别')
     }
-    if (!o.code && !o.section && !o.nbr && !o.tut && !o.lab && !o.wait) return
+    if (!o.code && !o.section && !o.nbr && !o.tut && !o.lab && !o.wait && !T.hasTeacher(o)) return
     if (o.code) {
       let combined = up(o.code).match(
         /^([A-Z]{2,6}\s*\d{3,5}[A-Z]{0,2})\s*[- ]\s*([A-Z]{1,3}\d{1,3}[A-Z]?)(?:-(?:LEC|TUT|LAB))?\s*(?:\((\d{1,5})\))?$/,
@@ -332,9 +384,21 @@ function parse(input, kind = 'text') {
         return
       }
       if (linked.length >= 150) throw Error('关联班条目过多。')
+      const key = /^T|辅导|指导教学/.test(type || up(o.section)) ? 'tut' : 'lab'
+      const teacherKey = T.teacherKey(key)
+      const name = o[teacherKey] || o.teacher
+      if (
+        (name && !T.nameOf(name)) ||
+        (o.teacher && T.keyOf(o.teacher) !== T.keyOf(name)) ||
+        (key === 'tut' ? o.labTeacher : o.tutTeacher)
+      ) {
+        fail(where + '请为关联班填写一位明确的对应老师')
+        return
+      }
       linked.push({
         code: normal(o).code,
-        key: /^T|辅导|指导教学/.test(type || up(o.section)) ? 'tut' : 'lab',
+        key,
+        teacher: T.nameOf(name),
         val: o.nbr || o.section,
         where,
       })
@@ -371,7 +435,8 @@ function parse(input, kind = 'text') {
       return
     }
     const found = Array.from(s.matchAll(courseScan)).filter(
-      (m) => !reserved.test(m[1]) && (!['grid', 'ics'].includes(kind) || /^\d{4}[A-Z]{0,2}$/.test(m[2])),
+      (m) =>
+        !reserved.test(m[1]) && (!['ocr', 'grid', 'ics'].includes(kind) || /^\d{4}[A-Z]{0,2}$/.test(m[2])),
     )
     if (!found.length) {
       if (allowBare) fail(where + '未识别「' + s.slice(0, 44) + '」')
@@ -421,7 +486,7 @@ function parse(input, kind = 'text') {
         o.nbr = v
         tail = tail.replace(n[0], ' ')
       }
-      if (/^[ \t,|;-]*\d{3,5}[ \t,|;-]*$/.test(tail) && !o.nbr && !['ics', 'grid'].includes(kind)) {
+      if (/^[ \t,|;-]*\d{3,5}[ \t,|;-]*$/.test(tail) && !o.nbr && !['ocr', 'ics', 'grid'].includes(kind)) {
         o.nbr = tail.match(/\d+/)[0]
         tail = ''
       }
@@ -465,6 +530,10 @@ function parse(input, kind = 'text') {
         let r = data[i],
           o = Object.create(null)
         if (!r.some((c) => clean(c))) continue
+        if (map.some((k) => T.teacherKeys.includes(k)) && r.slice(map.length).some((c) => clean(c))) {
+          fail('第 ' + (i + 1) + ' 行有多余的列，含逗号的姓名请用双引号括起。')
+          continue
+        }
         for (let k = 0; k < map.length; k++)
           if (map[k] && clean(r[k])) {
             if (o[map[k]] && clean(o[map[k]]) !== clean(r[k])) fail('第 ' + (i + 1) + ' 行有重复列')
@@ -513,7 +582,15 @@ function parse(input, kind = 'text') {
       raw.split('\n').length > 1500
     )
       throw Error('文件包含过多文本。请只保留预选课程。')
-    if (kind === 'json' || /^\s*[\[{]/.test(raw)) {
+    if (kind === 'ocr') {
+      raw.split('\n').forEach((line, i) => {
+        const hint = ocrHints(line)
+        if (hint !== up(line))
+          note('根据班次格式推测「' + clean(line).slice(0, 42) + '」为「' + hint.slice(0, 42) + '」。')
+        loose(hint, '第 ' + (i + 1) + ' 行，', false)
+      })
+      note('来自本机文字识别，请对照原图核对每个班号，按需另选老师。')
+    } else if (kind === 'json' || /^\s*[\[{]/.test(raw)) {
       let obj
       try {
         obj = JSON.parse(raw)
@@ -568,6 +645,14 @@ function parse(input, kind = 'text') {
     if (a.length !== 1 || (a[0][link.key] && a[0][link.key] !== v)) {
       fail(link.where + link.code + ' 的关联班次不唯一')
       continue
+    }
+    const teacherKey = T.teacherKey(link.key)
+    if (link.teacher) {
+      if (a[0][teacherKey] && T.keyOf(a[0][teacherKey]) !== T.keyOf(link.teacher)) {
+        fail(link.where + link.code + ' 的关联班老师不一致')
+        continue
+      }
+      a[0][teacherKey] = link.teacher
     }
     if (a[0][link.key] === v) dupes++
     a[0][link.key] = v

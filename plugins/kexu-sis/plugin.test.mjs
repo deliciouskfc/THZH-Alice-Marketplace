@@ -1,5 +1,6 @@
 // Offline tests. No live SIS account, browser, school downloads or Alice install.
 import { test } from 'node:test'
+import { CartTask } from './cart.mjs'
 import assert from 'node:assert/strict'
 import { createPlugin } from './index.mjs'
 import { example, prefix } from './board.mjs'
@@ -7,6 +8,7 @@ import { createDraft, parseSelection } from './draft.mjs'
 import { createRegistry, handbook, published, query } from './registry.mjs'
 import { selectCourses, planSelection } from './choices.mjs'
 import { parsePlan, schedule, compareCart, preferences } from './planner.mjs'
+import { parse } from './plan.mjs'
 import { slots, clash } from './schedule.mjs'
 
 const term = '2620'
@@ -263,7 +265,7 @@ test('Cordis mounts with admin-only endpoints, no write route, clean reload and 
   assert.equal((await h.run('status', {}, 'GET')).ok, true)
   assert(![...h.routes.keys()].some((k) => /\/(cart|validate|enroll|register)$/.test(k)))
   assert.equal((await h.run('demo')).ok, true)
-  assert.equal(h.cards.size, 2)
+  assert.equal(h.cards.size, 3)
   assert.equal((await h.run('export', {}, 'GET')).ok, false)
   assert.equal((await h.run('draft', {}, 'GET')).ok, false)
   assert.equal((await h.run('schedule', { term, records: records(), present: true })).ok, true)
@@ -396,4 +398,246 @@ test('browser adapter never evaluates the school login page or an unrelated site
   assert.equal((await bridge('scan')).type, 'blocked')
   await assert.rejects(bridge('open'))
   h.stop()
+})
+
+test('teacher selection keeps different instructors at identical times, but not repeated offerings', () => {
+  const rec = course('AAA1001', '9001', 'Mo 10:30-11:50')
+  const row = rec.rows[0]
+  row.meetings[0].teacher = '林知夏'
+  rec.rows.push(
+    { ...row, section: 'L02', nbr: '9002', meetings: [{ time: 'Mo 10:30-11:50', teacher: '叶青' }] },
+    { ...row, section: 'L03', nbr: '9003' },
+  )
+  const raw = schedule({ term, records: [rec] })
+  assert.equal(raw.plans.length, 2)
+  assert(!JSON.stringify(raw).includes('林知夏'))
+  assert.deepEqual(
+    raw.plans.map((p) => p.items[0].section),
+    ['L01', 'L02'],
+  )
+  const selected = schedule({ term, records: [rec], locks: { AAA1001: { teacher: '叶青' } } })
+  assert.equal(selected.plans.length, 1)
+  assert.equal(selected.plans[0].items[0].teacher, '叶青')
+  assert.equal(selected.plans[0].items[0].section, 'L02')
+  assert.deepEqual(parsePlan(selected.plans[0]).items, selected.plans[0].items)
+})
+test('whole SIS names, co-teaching, placeholders and disambiguation', () => {
+  const h = host()
+  const row = {
+    teacher: 'WANG, Mei',
+    meetings: [{ teacher: 'Wang,   MEI\n李青；王小明 / TBA & Staff | N/A' }, { teacher: '待定、李青' }],
+  }
+  assert.deepEqual(h.api.teachers(row), ['WANG, Mei', '李青', '王小明'])
+  const r = course('AAA1001', '9001', 'Mo 12:00-13:20')
+  r.rows[0].meetings[0].teacher = 'WANG, Mei\n李青'
+  const options = (teacher) => schedule({ term, records: [r], locks: { AAA1001: { teacher } } })
+  assert.equal(options('Wang，MEI').plans.length, 1)
+  assert.equal(options('李青').plans.length, 1)
+  assert.equal(options('王').plans.length, 0)
+  assert.equal(options('Wang').plans.length, 0)
+  assert.equal(options('李').plans.length, 0)
+  assert.equal(options('WANG, Mei').plans[0].items[0].teacher, 'WANG, Mei')
+  for (const bad of [
+    '待定',
+    'TBA',
+    'TBD',
+    'Staff',
+    'N/A',
+    '李青 / 周岚',
+    '王\n林',
+    '<script>',
+    '2',
+    ' '.repeat(3),
+    ['李青'],
+    true,
+  ]) {
+    assert.throws(() => options(bad), /老师/)
+  }
+  h.stop()
+})
+test('a lecturer can teach several groups and cannot override incompatible sections or time filters', () => {
+  const solve = (locks, filters = {}) =>
+    schedule({ term, records: records().slice(0, 1), locks: { AAA1001: locks }, filters })
+  const both = solve({ teacher: '叶青' })
+  assert.equal(both.plans.length, 2)
+  assert.equal(solve({ teacher: '叶青' }, { early: true, friday: true }).plans[0].items[0].section, 'L02')
+  assert.equal(solve({ teacher: '叶青', main: 'L03' }).plans.length, 0)
+  assert.match(solve({ teacher: '叶青', main: 'L03' }).errors[0], /固定班次/)
+  assert.match(solve({ teacher: '叶青' }, { days: [0] }).errors[0], /周一/)
+  assert.equal(solve({ teacher: '未公布姓名' }).plans.length, 0)
+  assert.equal(solve({ teacher: '吴桐' }).plans.length, 0)
+  assert.equal(solve({ tutTeacher: '叶青' }).plans.length, 0)
+  assert.equal(solve({ labTeacher: '吴桐' }).plans.length, 0)
+  assert.equal(solve({ teacher: '林知夏', tutTeacher: '吴桐' }).plans[0].items[0].tutTeacher, '吴桐')
+})
+test('independent tutorial and laboratory teachers must be linked to the chosen lecture', () => {
+  const r = records()[0]
+  r.rows.push(
+    {
+      code: r.code,
+      nbr: '9005',
+      section: 'T02',
+      status: 'Open',
+      meetings: [{ time: 'Tu 15:00-16:20', teacher: 'Tina Yu' }],
+    },
+    {
+      code: r.code,
+      nbr: '9006',
+      section: 'P01',
+      status: 'Open',
+      meetings: [{ time: 'Fr 15:00-16:20', teacher: 'Lee, Al' }],
+    },
+  )
+  r.links['9002'] = { tut: ['9004', '9005'], lab: ['9006'] }
+  const solve = (locks) => schedule({ term, records: [r], locks: { AAA1001: locks } })
+  const item = solve({ teacher: '叶青', tutTeacher: 'Tina Yu', labTeacher: 'Lee, Al' }).plans[0].items[0]
+  assert.deepEqual([item.section, item.tut, item.lab], ['L02', 'T02', 'P01'])
+  assert.deepEqual(parsePlan({ term, items: [item] }).items[0], item)
+  assert.equal(solve({ teacher: '林知夏', tutTeacher: 'Tina Yu' }).plans.length, 0)
+  assert.equal(solve({ teacher: '林知夏', labTeacher: 'Lee, Al' }).plans.length, 0)
+  assert.equal(solve({ main: 'L02', labTeacher: 'Tina Yu' }).plans.length, 0)
+})
+test('CSV, TSV and structured import preserve explicit instructor constraints and reject conflicting pins', () => {
+  const csv = '课程代码,班次,任课老师\nAAA1001,L01,"Wong, May"\nAAA1001,T01,陈青\nAAA1001,P01,周红'
+  const { items } = parsePlan(csv)
+  assert.equal(items[0].teacher, 'Wong, May')
+  assert.equal(items[0].tutTeacher, '陈青')
+  assert.equal(items[0].labTeacher, '周红')
+  assert.deepEqual(parsePlan({ items, term }).items, items)
+  assert.deepEqual(
+    parsePlan(
+      'Course\tSection\tInstructor\tTutor\tLabTeacher\tTut\tLab\nAAA1001\tL01\tWong, May\t陈青\t周红\tT01\tP01',
+    ).items,
+    items,
+  )
+  assert.throws(() => parsePlan(csv + '\nAAA1001,T01,张天'), /不一致/)
+  assert.throws(() => parsePlan('code,teacher\nAAA1001,Wong, May'), /双引号/)
+  for (const wrong of [
+    { ...sample, teacher: 'TBA' },
+    { ...sample, tutTeacher: '李青' },
+    { nbr: '9001', teacher: '李青' },
+    { ...sample, teacher: ['李青'] },
+  ]) {
+    assert.throws(() => parsePlan({ items: [wrong] }))
+  }
+  const a = { ...sample, teacher: 'Li Li' }
+  assert.equal(parsePlan({ items: [a, { ...a, teacher: 'LI  LI' }] }).duplicates, 1)
+  assert.throws(() => parsePlan({ items: [a, { ...a, teacher: 'Li Ling' }] }), /多个条目/)
+})
+test('cart comparison requires independent proof of any requested instructor', () => {
+  const item = { ...sample, teacher: 'Wang, Mei', tut: 'T02', tutTeacher: '张同' }
+  const compare = (row) => compareCart({ term, plan: { term, items: [item] }, cart: [row] })
+  assert.equal(compare({ ...item, teacher: 'WANG, Mei' }).existing.length, 1)
+  assert.equal(compare({ ...item, teacher: '' }).review.length, 1)
+  assert.equal(compare({ ...item, teacher: 'TBA' }).review.length, 1)
+  assert.equal(compare({ ...item, teacher: 'Li Qi / Wang, Mei' }).existing.length, 1)
+  assert.equal(compare({ ...item, tutTeacher: '张二' }).review.length, 1)
+  assert.equal(compare({ ...item, teacher: 'Wang, Mei Lin' }).review.length, 1)
+})
+test('cart search checks the exact main, tutorial and lab instructors before any Select action', () => {
+  const task = new CartTask(() => {
+    throw Error('must not act')
+  })
+  task.termBound = true
+  task.term = term
+  const main = { ...sample, meetings: [{ teacher: '林知夏\n陆遥' }], key: 'pick0', status: 'Open' }
+  const other = { ...main, nbr: '9002', section: 'L02', key: 'pick1', teacher: '赵荔', meetings: [] }
+  const tut = { ...main, nbr: '9004', section: 'T01', key: '', kind: 'TUT', meetings: [{ teacher: '吴桐' }] }
+  const lab = { ...main, nbr: '9006', section: 'P01', key: '', kind: 'LAB', meetings: [{ teacher: '沈秋' }] }
+  const match = (pins, rows = [main, other, tut, lab]) =>
+    task.matchListing({ type: 'results', term, results: rows }, { code: sample.code, ...pins })
+  assert.equal(match({ teacher: '赵荔' }).target.nbr, '9002')
+  const pins = { ...sample, teacher: '陆遥', tut: 'T01', lab: 'P01', tutTeacher: '吴桐', labTeacher: '沈秋' }
+  assert.equal(match(pins).target.tutNbr, '9004')
+  for (const bad of [
+    { teacher: '赵荔' },
+    { teacher: '陆' },
+    { tutTeacher: '陆遥' },
+    { labTeacher: '吴桐' },
+    { tut: 'P01', tutTeacher: '沈秋' },
+  ]) {
+    assert.throws(() => match({ ...pins, ...bad }), /老师/)
+  }
+  assert.throws(() => match(pins, [main, other, tut]), /实验班老师/)
+  assert.throws(() => match(pins, [{ ...main, meetings: [] }, other, tut, lab]), /讲课老师/)
+  assert.throws(() => match({ teacher: '陆遥' }, [main, { ...other, teacher: '陆遥' }]), /多个讲课班/)
+})
+test('existing cart entry without a visible instructor or a search is review only', async () => {
+  const h = host()
+  const actions = []
+  const result = await h.api
+    .createCartTask(
+      async (op, opts) => {
+        actions.push(op)
+        if (op === 'open') return true
+        if (op === 'scan') {
+          assert.equal(opts.checkTeachers, true)
+          return { type: 'cart', stamp: 'cart', term, controls: {}, cart: [sample] }
+        }
+        throw Error('unexpected click')
+      },
+      undefined,
+      fast,
+    )
+    .execute([{ ...sample, teacher: '叶青' }], { mode: 'validate', term, consent: true })
+  assert.equal(result.ok, false)
+  assert.equal(result.states[0].status, 'review')
+  assert.match(result.states[0].detail, /老师/)
+  assert(!actions.includes('act'))
+  h.stop()
+})
+test('Armory instructor card keeps other constraints, recovers from no solution, and clears one lock', async () => {
+  const h = host(true)
+  const action = async (name, body) => {
+    const r = await h.run(name, body)
+    assert.ok(r.ok, r.error)
+    return r
+  }
+  await action('schedule', {
+    term,
+    records: records(),
+    present: true,
+    filters: { early: true, friday: true },
+  })
+  await action('teacherNext')
+  assert.equal(h.api.currentPlan().items[0].teacher, '叶青')
+  assert.equal(h.api.currentPlan().items[0].section, 'L02')
+  await action('teacherGroup')
+  await action('teacherNext')
+  assert.equal(h.api.currentPlan().items[0].tutTeacher, '吴桐')
+  assert.equal(h.api.currentPlan().items[0].teacher, '叶青')
+  await action('teacherAny')
+  assert(!('tutTeacher' in h.api.currentPlan().items[0]))
+  assert.equal(h.api.currentPlan().items[0].teacher, '叶青')
+  await action('teacherGroup')
+  await action('teacherNext')
+  assert.throws(() => h.api.currentPlan(), /没有可导出/)
+  await action('teacherNext')
+  const picked = h.api.currentPlan()
+  assert.equal(picked.items[1].teacher, '何川')
+  assert.equal(picked.items[0].teacher, '叶青')
+  assert.equal(picked.items[0].section, 'L02')
+  await action('teacherPrev')
+  assert.throws(() => h.api.currentPlan(), /没有可导出/)
+  await action('teacherAny')
+  assert.equal(h.api.currentPlan().items[0].teacher, '叶青')
+  assert(!JSON.stringify(h.api.metrics()).includes('叶青'))
+  await action('home')
+  assert.equal(h.cards.size, 1)
+  assert.equal((await h.run('teacherNext')).ok, false)
+  h.stop()
+})
+
+test('local OCR keeps its mandatory review and does not infer an instructor from free text', () => {
+  const parsed = parse(
+    '2026-27 Term 2\nMATIOIIH - LO 3 （ 2214 ）\nENG 1001 - L01\nTA 101\nTB 202\nCSC1001 L01 T02',
+    'ocr',
+  )
+  assert.equal(parsed.items.length, 3)
+  assert.equal(parsed.items[0].code, 'MAT1011H')
+  assert.equal(parsed.items[0].section, 'L03')
+  assert.equal(parsed.items[0].nbr, '2214')
+  assert(parsed.raw.includes('MATIOIIH'))
+  assert(parsed.review.some((x) => x.includes('识别')))
+  assert(parsed.items.every((x) => !x.teacher))
 })

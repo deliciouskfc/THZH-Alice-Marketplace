@@ -1,3 +1,4 @@
+import * as T from './teachers.mjs'
 /* All matching and scoring runs locally. Minutes are campus local time. */
 const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const dayKeys = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
@@ -118,7 +119,8 @@ function optionsFor(record, filters = {}, locks = {}) {
     groups[type].push(v)
     entries.push(v)
   }
-  const pick = (x, t) => !x.problem && (!locks[t] || x.section === locks[t])
+  const pick = (x, t) =>
+    !x.problem && (!locks[t] || x.section === locks[t]) && T.teaches(x, locks[T.teacherKey(t)])
   // Only expand combinations that have an explicit SIS mapping.
   for (const main of groups.main) {
     if (!pick(main, 'main')) {
@@ -144,11 +146,11 @@ function optionsFor(record, filters = {}, locks = {}) {
       const list = groups[type],
         permitted = links?.[type]
       if (links && Array.isArray(permitted) && !permitted.length) {
-        if (locks[type]) choices = []
+        if (locks[type] || locks[T.teacherKey(type)]) choices = []
         continue
       }
       if (!list.length) {
-        if (locks[type] || permitted?.length) choices = []
+        if (locks[type] || locks[T.teacherKey(type)] || permitted?.length) choices = []
         continue
       }
       const allowed = list.filter((x) => pick(x, type) && (!links || permitted?.includes(x.nbr)))
@@ -177,6 +179,7 @@ function optionsFor(record, filters = {}, locks = {}) {
         tut: parts.find((p) => p.type === 'tut')?.section || '',
         lab: parts.find((p) => p.type === 'lab')?.section || '',
         wait: false,
+        ...T.teacherPins(locks),
       }
       const proven =
         !hasParts || (!!links && ['tut', 'lab'].every((k) => Array.isArray(links[k])) && parts.length > 1)
@@ -186,6 +189,7 @@ function optionsFor(record, filters = {}, locks = {}) {
         times,
         parts,
         proven,
+        variant: T.teacherVariant(parts),
         key: parts.map((x) => x.nbr).join('/'),
         label: main.label || '',
       })
@@ -200,9 +204,11 @@ function optionsFor(record, filters = {}, locks = {}) {
       ? ''
       : !groups.main.length
         ? '未找到可识别的讲课班'
-        : Object.values(locks).some(Boolean)
-          ? '固定班次与当前条件不兼容'
-          : desc || '班次时间或关联要求无法匹配',
+        : T.hasTeacher(locks)
+          ? T.teacherIssue(groups, locks)
+          : Object.values(locks).some(Boolean)
+            ? '固定班次与当前条件不兼容'
+            : desc || '班次时间或关联要求无法匹配',
   }
 }
 function evaluate(choices, pref = 'compact') {
@@ -287,14 +293,17 @@ function solve(records, filters = {}, locks = {}, opts = {}) {
     pairFailures = new Map()
   function accept() {
     const grades = evaluate(picks, filters.pref)
-    const key = picks
-      .map((x) =>
-        x.times
-          .map((t) => t.day + '.' + t.start + '.' + t.end + '.' + t.first + '.' + t.last)
-          .sort()
-          .join('/'),
-      )
-      .join('-')
+    const key =
+      JSON.stringify(picks.map((x) => x.variant)) +
+      '#' +
+      picks
+        .map((x) =>
+          x.times
+            .map((t) => t.day + '.' + t.start + '.' + t.end + '.' + t.first + '.' + t.last)
+            .sort()
+            .join('/'),
+        )
+        .join('-')
     if (seen.has(key)) return
     const rank = grades.score
     if (plans.length >= keep && rank >= plans.at(-1).rank) return
@@ -355,10 +364,19 @@ function solve(records, filters = {}, locks = {}, opts = {}) {
   }
   return state
 }
-function verify(plan, filters) {
+function verify(plan, filters, locks = {}) {
   if (!plan?.choices?.length || new Set(plan.choices.map((c) => c.item.code)).size !== plan.choices.length)
     return false
-  if (!plan.choices.every((c) => c.proven && c.times.length && c.times.every((s) => !reason(s, filters))))
+  if (
+    !plan.choices.every(
+      (c) =>
+        T.meetsPins(c.parts, locks[c.item.code]) &&
+        T.meetsPins(c.parts, T.teacherPins(c.item)) &&
+        c.proven &&
+        c.times.length &&
+        c.times.every((s) => !reason(s, filters)),
+    )
+  )
     return false
   if (
     !plan.choices.every(

@@ -1,3 +1,4 @@
+import * as T from './teachers.mjs'
 import * as P from './plan.mjs'
 import * as S from './schedule.mjs'
 
@@ -121,13 +122,18 @@ function catalogue(term, records, locks) {
       sections.add(item.section)
       const meetings = list(r.meetings ?? [], 16, '上课时间').map((m) => {
         ensure(object(m), code + ' 的上课时间有误。')
-        return { time: string(m.time, 120), period: string(m.period ?? '', 120) }
+        return {
+          time: string(m.time, 120),
+          period: string(m.period ?? '', 120),
+          teacher: string(m.teacher ?? m.instructor ?? '', 512),
+        }
       })
       const row = {
         code,
         section: item.section,
         nbr: item.nbr,
         kind: string(r.kind ?? '', 32),
+        teacher: string(r.teacher ?? r.instructor ?? '', 512),
         status: string(r.status ?? '', 32),
         selectable: r.selectable === undefined || bool(r.selectable, 'selectable'),
         meetings,
@@ -159,7 +165,13 @@ function catalogue(term, records, locks) {
       ensure(object(locks[code]), code + ' 固定班次格式有误。')
       pinned[code] = {}
       for (const [type, id] of Object.entries(locks[code])) {
-        ensure(['main', 'tut', 'lab'].includes(type), '无法识别固定班次类型。')
+        if (T.teacherKeys.includes(type)) {
+          if (id === '') continue
+          ensure(typeof id === 'string' && id.length <= 132 && T.nameOf(id), code + ' 请指定一位明确的老师。')
+          pinned[code][type] = T.nameOf(id)
+          continue
+        }
+        ensure(T.components.includes(type), '无法识别固定班次类型。')
         if (id === '') continue
         ensure(
           typeof id === 'string' && rows.some((r) => r.section === id && S.kind(r) === type),
@@ -195,7 +207,7 @@ export function schedule(input) {
 export function solvePrepared({ term, records, filters, locks, keep }) {
   const result = S.solve(records, filters, locks, { keep, budget: 18000, opsLimit: 480000 })
   const plans = result.plans.map((plan) => {
-    ensure(plan.choices.length === records.length && S.verify(plan, filters), '课表复核失败，未导出。')
+    ensure(plan.choices.length === records.length && S.verify(plan, filters, locks), '课表复核失败，未导出。')
     const items = plan.choices.map((o) => o.item)
     ensure(!P.check(items).length, '班号复核失败，未导出。')
     return {
@@ -224,7 +236,15 @@ export function solvePrepared({ term, records, filters, locks, keep }) {
         .filter(Boolean)
         .join(' · ')
     : result.errors[0]
-  return { term, filters, summary, plans, errors: result.errors, truncated: Boolean(result.truncated) }
+  return {
+    term,
+    filters,
+    summary,
+    plans,
+    errors: result.errors,
+    blocks: result.blocks,
+    truncated: Boolean(result.truncated),
+  }
 }
 
 // Match ONLY against a supplied cart snapshot. No writes or implicit course swaps.
@@ -238,8 +258,11 @@ export function compareCart(input) {
   )
   const cart = list(input.cart, 100, '购物车').map((row) => {
     ensure(object(row), '购物车班次格式有误。')
-    const value = P.normal(row)
+    // Cart observations can show a whole teaching team or TBA. These are
+    // evidence, not user-supplied instructor locks.
+    const value = P.normal({ ...row, teacher: '', tutTeacher: '', labTeacher: '' })
     ensure(value.code && value.section && value.nbr && !P.errors(value).length, '购物车有未识别班次。')
+    for (const key of T.teacherKeys) value[key] = string(row[key] ?? '', 512)
     return value
   })
   const existing = [],
@@ -256,6 +279,7 @@ export function compareCart(input) {
       found.length === 1 &&
       (item.section || item.nbr) &&
       ['code', 'section', 'nbr', 'tut', 'lab'].every((k) => !item[k] || item[k] === found[0][k]) &&
+      T.teacherKeys.every((k) => !item[k] || T.teaches({ teacher: found[0][k] }, item[k])) &&
       found[0].wait === item.wait
     )
       existing.push(item)

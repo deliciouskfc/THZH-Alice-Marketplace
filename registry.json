@@ -175,8 +175,8 @@
     {
       "id": "kexu-sis",
       "displayName": "课序 · 港中深 SIS 排课助手",
-      "description": "从港中深教务处读取修读计划，挑选体育与选修，按时间和关联班排课。支持预选课表导入、购物车比对，连接本机 SIS 浏览器后可加车并验证。",
-      "version": "1.0.0",
+      "description": "从港中深教务处读取修读计划，挑选体育与选修，按授课老师、时间和关联班排课。支持预选课表导入、购物车比对，连接本机 SIS 浏览器后可加车并验证。",
+      "version": "1.1.0",
       "category": "workflow",
       "author": "deliciouskfc",
       "license": "MIT",
@@ -223,32 +223,32 @@
       },
       "integrity": {
         "algorithm": "sha256",
-        "digest": "97c46da90fa0f31d0ccf7b7aa748b54ddd9408657575e88d0a628880583ff2d3",
+        "digest": "e4c3bb8fd62ca897feb3e7d5830803f3697cb15dbcdcd3600156252b4831c956",
         "files": [
           {
             "path": "README.md",
-            "sha256": "69004b408853e7ccd4c5a1471df78169bb52d50a9353e92a450d9eb01b621bcb",
-            "bytes": 10622
+            "sha256": "1bf3c5377a778c12c5281576fd1d0166ed3040075a211ce923b328728989d2c6",
+            "bytes": 13394
           },
           {
             "path": "alice-plugin.json",
-            "sha256": "4a3f379b217606fe7a173dd1c9effb0d32ebb89236cd572810c3ecad6df5f3a4",
-            "bytes": 962
+            "sha256": "c5a4c76376cc13659b9e9bbcb327bdf0347353505e1838a6f3841c898fa81540",
+            "bytes": 977
           },
           {
             "path": "board.mjs",
-            "sha256": "038651aa00e77aacec553b6ebbe673fd0d937bca03192d78cccd8acc05aee08b",
-            "bytes": 11516
+            "sha256": "4b127323e82a95abeed6c23de600f7f8ec369021f7edd5b80b5dd8214109ff54",
+            "bytes": 17523
           },
           {
             "path": "cart.mjs",
-            "sha256": "047edab698ec661c1c43af0469824a03bd1e57d2fcb5d4729d3a02ce65e496b3",
-            "bytes": 44237
+            "sha256": "7dbf0a06d45476e64b5aea609c01a7934432482d1eeae40c928b3ec76ccc576e",
+            "bytes": 46774
           },
           {
             "path": "catalogue.mjs",
-            "sha256": "d115e84a898dae9278f930f342d774f31eca335fbf7bfebd88684ca837e2eb3e",
-            "bytes": 7643
+            "sha256": "aba71d5eba1c3ea608ecf1a7e99fdfc5cc00810b9b9454920753523ad6a9465f",
+            "bytes": 7895
           },
           {
             "path": "choices.mjs",
@@ -267,23 +267,23 @@
           },
           {
             "path": "index.mjs",
-            "sha256": "bf546816cf4bebdecc2597fca1370095395ba6e77a6c2d53d5fa09458eee81c4",
-            "bytes": 7196
+            "sha256": "c3797eceeaf072db6781ec5a1b2693e0868c54794fdcb301b88426290c265c0e",
+            "bytes": 7284
           },
           {
             "path": "plan.mjs",
-            "sha256": "8e146e0402c2a7607093776fe6be3aa1a20d296db9f06ca688b3b930307c15f2",
-            "bytes": 20942
+            "sha256": "680d575782b9bcffacf7c6c0b6b4a34ea49c2435a0358005e754a30010d8acdf",
+            "bytes": 23986
           },
           {
             "path": "planner.mjs",
-            "sha256": "b52e2d7d7fca9a39164b753985b0df43e6bd7194fcc2865a659f8e9f0bb4af86",
-            "bytes": 10512
+            "sha256": "05c7f260112b1c0b3e1cd0c87a5e78c4ba89ef7915d94df0b8714f351f6c61a3",
+            "bytes": 11380
           },
           {
             "path": "plugin.test.mjs",
-            "sha256": "049e1dd11874b8e3873a49707d7f599fbe43179df9e0523946556c7cf8bbeca7",
-            "bytes": 14509
+            "sha256": "721167a2dd824288a88f7f71ee0dc03a43a7230a77aceb0d39c9e14c7653525c",
+            "bytes": 25399
           },
           {
             "path": "registry.mjs",
@@ -297,18 +297,23 @@
           },
           {
             "path": "routes.mjs",
-            "sha256": "971204ebc69fd985112bc096a4ac6878abab71b0b890a38e1c20b9a7da1a132b",
-            "bytes": 3626
+            "sha256": "547c8c7c4c430efcb3c22cbadd6bb4163c683d03958e765a8f90cba8fa9f9402",
+            "bytes": 3702
           },
           {
             "path": "schedule.mjs",
-            "sha256": "d31f30d82f60864feab007b9e838637c650b31570a713234cbef0ea783f8f7a0",
-            "bytes": 13559
+            "sha256": "f5cab50964421d1b6f1ddab3219f0979d80fb18247e319a8647326757c124f66",
+            "bytes": 14098
           },
           {
             "path": "sis-page.mjs",
-            "sha256": "742e0126b06e1933504e1b7b95d2bc3e3125ceb15042457cd7ddaae40c28cc51",
-            "bytes": 42345
+            "sha256": "d4c63e8f1669fa8e75d7d8507df71aa9da68510f378560445de70409ca7a53a0",
+            "bytes": 42787
+          },
+          {
+            "path": "teachers.mjs",
+            "sha256": "add13c7a931745718b6b5f08b1144a624c3bc60a4e9e0959fc224e30a88ecde1",
+            "bytes": 4821
           }
         ]
       }

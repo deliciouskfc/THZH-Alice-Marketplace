@@ -494,7 +494,7 @@ export function sisPage(command) {
         status: normalize(st),
         key: mark('pick' + i, button),
       }
-      if (command?.planning) {
+      if (command?.planning || command?.checkTeachers === true) {
         listing.label = text(head)
           .replace(/^[A-Z]{2,6}\s*\d{3,5}[A-Z]{0,2}\s*[-:]?\s*/i, '')
           .slice(0, 128)
@@ -510,7 +510,17 @@ export function sisPage(command) {
             const ix = id(time).split('$').pop()
             const get = (key) => {
               const e = byId(key + '$' + ix)
-              return e && table.contains(e) && visible(e) ? text(e).slice(0, 132) : ''
+              if (!e || !table.contains(e) || !visible(e)) return ''
+              if (key === 'MTG_INSTR') {
+                // Keep line breaks between co-instructors. Never match a truncated name.
+                const raw = (e.innerText || '')
+                  .split(/[\r\n]+/)
+                  .map(normalize)
+                  .filter(Boolean)
+                  .join('\n')
+                return raw.length <= 512 ? raw : ''
+              }
+              return text(e).slice(0, 120)
             }
             listing.meetings.push({
               time: text(time).slice(0, 120),

@@ -1,5 +1,7 @@
 // In-process only. The caller supplies an interactive browser. No stored
 // cookies, raw network requests, enrollment or unattended retry on writes.
+import { kind } from './schedule.mjs'
+import * as T from './teachers.mjs'
 import * as P from './plan.mjs'
 const sleep = (n) => new Promise((r) => setTimeout(r, n))
 class Halt extends Error {
@@ -131,6 +133,7 @@ export class CartTask {
   }
   async rpc(op, data = {}) {
     this.guard()
+    if (this.checkTeachers && ['scan', 'act'].includes(op)) data = { ...data, checkTeachers: true }
     let value = await this.bridge(op, data)
     this.guard()
     if (value?.error)
@@ -545,13 +548,46 @@ export class CartTask {
     if (p.type !== 'results') throw new Skip(p.message || 'SIS 未返回可用班次。')
     return p
   }
-  matchListing(p, o) {
+  // Re-read the catalogue for an existing class. The cart only proves its
+  // identity. A disabled Select button is expected for some existing rows.
+  async checkExistingTeacher(p, row, item) {
+    const issue = '购物车已有主班，未能复核指定老师。请在 SIS 核对，原班次已保留。'
+    if (!p.controls.find) return { p, confirmed: false, issue }
+    this.stage('正在核对购物车中 ' + parts(row) + ' 的授课老师')
+    let confirmed = false,
+      listing
+    try {
+      listing = await this.queryClasses(p, item)
+      const { target } = this.matchListing(listing, { ...item, section: row.section, nbr: row.nbr }, true)
+      confirmed = exact(row, target) && linkedInfo(row, target).confirmed
+    } catch (e) {
+      if (!(e instanceof Skip)) throw e
+    }
+    // Prefer the verified return action, preserving the existing school page.
+    const fresh = listing?.controls?.returnCart
+      ? this.cartReady(await this.full(await this.returnFromSearch(listing)))
+      : await this.openCart()
+    const same = fresh.cart.filter((x) => exact(row, x))
+    if (
+      fresh.cart.length !== p.cart.length ||
+      p.cart.some((x) => !fresh.cart.some((y) => exact(x, y))) ||
+      same.length !== 1
+    )
+      throw new Halt('核对老师时购物车已变化，请查看 SIS。')
+    if (!linkedInfo(same[0], item).confirmed || (item.wait && !same[0].wait)) confirmed = false
+    return { p: fresh, confirmed, issue: confirmed ? '' : issue }
+  }
+  matchListing(p, o, existing = false) {
     if (p.type !== 'results' || p.partial || !this.termBound || !this.term)
       throw new Skip('没有完整的当期搜索结果。')
     this.checkTerm(p)
     const desired = requestedClass(o)
     const shown = p.results.filter((x) => x.code === o.code && x.nbr && x.section && isPrimary(x))
-    const candidates = shown.filter((x) => exact(desired, x))
+    const exactRows = shown.filter((x) => exact(desired, x))
+    const candidates = exactRows.filter((x) => T.teaches(x, o.teacher))
+    if (o.teacher && exactRows.length && !candidates.length)
+      throw new Skip('讲课老师已变更或 SIS 尚未公布，未选择其他老师。')
+    if (o.teacher && candidates.length > 1) throw new Skip('这位老师有多个讲课班，请先排课或指定班次。')
     if (candidates.length !== 1)
       throw new Skip(
         candidates.length
@@ -573,13 +609,17 @@ export class CartTask {
         (x) => x.code === o.code && (x.section === o[k] || x.nbr === o[k]) && !isPrimary(x),
       )
       if (found.length > 1) throw new Skip(names[k] + ' ' + o[k] + ' 对应多个班号，未自动选择。')
+      const assigned = o[T.teacherKey(k)]
+      if (assigned && (found.length !== 1 || kind(found[0]) !== k || !T.teaches(found[0], assigned)))
+        throw new Skip(names[k] + '老师已变更或无法核对，未选择其他老师。')
       if (found.length === 1) {
         target[k + 'Nbr'] = found[0].nbr
         target[k + 'Section'] = found[0].section
-        if (!o.wait && /closed|full|关闭|已满|wait.?list|候补|等候/i.test(found[0].status))
+        if (!existing && !o.wait && /closed|full|关闭|已满|wait.?list|候补|等候/i.test(found[0].status))
           throw new Skip(names[k] + ' ' + o[k] + ' 已满或仅开放候补。')
       }
     }
+    if (existing) return { match, target }
     if (!match.key) throw new Skip('目标班次不可选。' + (match.status || ''))
     if (/closed|full|关闭|已满|wait.?list|候补|等候/i.test(match.status) && !o.wait)
       throw new Skip('目标班次已满或仅开放候补，已跳过。')
@@ -730,13 +770,17 @@ export class CartTask {
     const before = p.cart.map((c) => c.nbr)
     const old = this.matchCart(p, o)
     if (old) {
-      const inspected = await this.inspectExisting(p, old, o)
+      let inspected = await this.inspectExisting(p, old, o)
+      if (inspected.confirmed && T.hasTeacher(o))
+        inspected = await this.checkExistingTeacher(inspected.p, old.row, o)
       this.states[i].inCart = true
       this.set(
         i,
         inspected.confirmed ? 'existing' : 'review',
         correction(o, old.row) +
-          (inspected.confirmed ? '已在购物车，跳过重复添加' : '已有主班，请在 SIS 核对关联班和候补设置。'),
+          (inspected.confirmed
+            ? '已在购物车，跳过重复添加'
+            : inspected.issue || '已有主班，请在 SIS 核对关联班和候补设置。'),
         old.row,
       )
       return inspected.p
@@ -930,6 +974,7 @@ export class CartTask {
     this.started = true
     this.guard()
     const err = P.check(items)
+    this.checkTeachers = items.some(T.hasTeacher)
     if (!items.length || err.length) throw new Halt(err.join('。') || '请先导入课表。')
     this.states = items.map((x) => ({ item: { ...x }, actual: { ...x }, status: 'pending', detail: '' }))
     this.boundCareer = P.career(config.career || 'UG')
