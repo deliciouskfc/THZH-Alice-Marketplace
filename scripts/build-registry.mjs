@@ -22,7 +22,7 @@ export const RAW_BASE_URL = `https://raw.githubusercontent.com/${REPO_SLUG}/main
 
 export const MAX_PLUGIN_FILES = 64
 export const MAX_PLUGIN_TOTAL_BYTES = 5 * 1024 * 1024
-export const ALLOWED_PLUGIN_EXTS = new Set(['.mjs', '.js', '.json', '.md', '.txt'])
+export const ALLOWED_PLUGIN_EXTS = new Set(['.mjs', '.js', '.json', '.md', '.txt', '.svg', '.png'])
 
 export function loadMaintainers(maintainersPath = MAINTAINERS_PATH) {
   if (!existsSync(maintainersPath)) {
@@ -54,7 +54,7 @@ export const CATEGORIES = [
 ]
 
 const IGNORED_FILES = new Set(['.DS_Store', 'Thumbs.db'])
-const TEXT_EXTS = new Set(['.mjs', '.js', '.json', '.md', '.txt', '.css', '.html', '.ts', '.yml', '.yaml'])
+const TEXT_EXTS = new Set(['.mjs', '.js', '.json', '.md', '.txt', '.svg', '.css', '.html', '.ts', '.yml', '.yaml'])
 
 export function computeFileIntegrity(absPath) {
   const raw = readFileSync(absPath)
@@ -70,7 +70,7 @@ export function computeFileIntegrity(absPath) {
 
 function isPathInside(baseReal, targetReal) {
   const rel = relative(baseReal, targetReal)
-  return Boolean(rel) && !rel.startsWith('..') && resolve(rel) !== targetReal
+  return Boolean(rel) && !rel.startsWith('..') && !rel.includes(':') && resolve(baseReal, rel) === targetReal
 }
 
 export function listPluginFiles(dirPath, baseDir = dirPath, baseReal = '') {
@@ -175,6 +175,20 @@ export function buildRegistryObject() {
     }
 
     resolveContainedEntry(pluginDir, String(manifest.entry || ''))
+    const iconRel = String(manifest.icon || '').trim().replace(/\\/g, '/')
+    if (!iconRel) {
+      throw new Error(`plugin "${id}" missing required "icon" field in alice-plugin.json`)
+    }
+    if (!/\.(?:svg|png)$/i.test(iconRel)) {
+      throw new Error(`plugin "${id}" icon must be .svg or .png: ${iconRel}`)
+    }
+    resolveContainedEntry(pluginDir, iconRel)
+    const iconAbs = resolveContainedEntry(pluginDir, iconRel)
+    const iconBufRaw = readFileSync(iconAbs)
+    const iconIsSvg = /\.svg$/i.test(iconRel)
+    const iconBuf = iconIsSvg ? Buffer.from(iconBufRaw.toString('utf8').replace(/\r\n/g, '\n'), 'utf8') : iconBufRaw
+    const iconMime = iconIsSvg ? 'image/svg+xml' : 'image/png'
+    const iconDataUri = `data:${iconMime};base64,${iconBuf.toString('base64')}`
 
     const relFiles = listPluginFiles(pluginDir)
     const files = relFiles.map((relPath) => {
@@ -212,6 +226,9 @@ export function buildRegistryObject() {
       inject,
       provides: Array.isArray(manifest.provides) ? manifest.provides.map(String) : [],
       capabilities: Array.isArray(manifest.capabilities) ? manifest.capabilities.map(String) : [],
+      icon: iconRel,
+      iconUrl: `${RAW_BASE_URL}/plugins/${dirName}/${iconRel}`,
+      iconDataUri,
       source: {
         type: 'in-repo',
         repo: REPO_SLUG,

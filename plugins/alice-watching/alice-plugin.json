@@ -2,6 +2,7 @@
   "id": "alice-watching",
   "version": "2.1.0",
   "entry": "./index.mjs",
+  "icon": "icon.svg",
   "displayName": "AliceIsWatching 多端守护扩展",
   "description": "面向 AL-1S Cordis 的沙盒化多端守护面板扩展：内置 watching 启用时自动退让，提供声明式 artId 原生矢量引用与 /__alice/ext/alice-watching/* 端点。",
   "category": "workflow",

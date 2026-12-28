@@ -2,6 +2,7 @@
   "id": "header-guard",
   "version": "1.0.0",
   "entry": "./index.mjs",
+  "icon": "icon.svg",
   "displayName": "Header Guard 请求头卫士",
   "description": "在 pre-route 阶段剥离敏感调试头并注入自定义标识头，支持热配置更新与卸载自动回收。",
   "category": "security",

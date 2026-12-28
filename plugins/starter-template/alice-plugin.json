@@ -2,6 +2,7 @@
   "id": "starter-template",
   "version": "1.0.0",
   "entry": "./index.mjs",
+  "icon": "icon.svg",
   "displayName": "Starter Template 开发模板",
   "description": "面向第三方开发者的最小 AL-1S Cordis 插件脚手架，演示 UI 卡片、状态徽标与配置热更新。",
   "category": "template",

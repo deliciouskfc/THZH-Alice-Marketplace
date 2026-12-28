@@ -3,6 +3,7 @@
   "apiVersion": 1,
   "version": "1.0.0",
   "entry": "./index.mjs",
+  "icon": "icon.svg",
   "displayName": "Literal Formatting Tracks",
   "description": "Opt-in pure JSON declarative FST literal unit and arrow formatting tracks.",
   "category": "workflow",

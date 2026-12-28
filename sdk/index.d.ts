@@ -49,6 +49,8 @@ export interface PluginManifest {
   apiVersion?: 1
   version: string
   entry: string
+  /** Required relative path to a validated .svg (<=16KB, viewBox, safe) or square .png (32..512px, <=64KB). */
+  icon: string
   displayName?: string
   description?: string
   inject?: string[] | { required?: string[]; optional?: string[] }

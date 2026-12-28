@@ -4,7 +4,7 @@
   "title": "THZH Alice Plugin Manifest",
   "description": "Manifest schema for AL-1S Cordis plugins (100% compatible with THZH-Alice plugin-loader.mjs plus marketplace metadata).",
   "type": "object",
-  "required": ["id", "version", "entry"],
+  "required": ["id", "version", "entry", "icon"],
   "properties": {
     "id": {
       "type": "string",
@@ -27,6 +27,13 @@
       "type": "string",
       "minLength": 1,
       "description": "Relative ESM entry path inside the plugin directory (must not escape directory)."
+    },
+    "icon": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 120,
+      "pattern": "^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*\\.(?:svg|png)$",
+      "description": "Required relative path to a safe .svg (<=16KB, viewBox) or square .png (32..512px, <=64KB) icon inside the plugin directory."
     },
     "displayName": {
       "type": "string",
