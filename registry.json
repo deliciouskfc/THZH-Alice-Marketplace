@@ -80,6 +80,9 @@
         "ui:command",
         "http:route"
       ],
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/alice-watching/icon.svg",
+      "iconDataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTc4YmZhIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMiAxMnMzLjUtNyAxMC03IDEwIDcgMTAgNy0zLjUgNy0xMCA3LTEwLTctMTAtN3oiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIzIi8+PC9zdmc+Cg==",
       "source": {
         "type": "in-repo",
         "repo": "thomasthzh/THZH-Alice-Marketplace",
@@ -89,7 +92,7 @@
       },
       "integrity": {
         "algorithm": "sha256",
-        "digest": "25308f44a4300b2ad16dec95c532843457ddaa0e572c0ec0ac496d456373ee8e",
+        "digest": "30d6127531bc607b9cbd4b2fa0d17efac10dbb1681ae4463d39ae63a1fce6aeb",
         "files": [
           {
             "path": "README.md",
@@ -98,8 +101,8 @@
           },
           {
             "path": "alice-plugin.json",
-            "sha256": "b2477340bc5598ce28e76cc95710b5d5192a712301b98c366fb9f4472b59c7de",
-            "bytes": 815
+            "sha256": "ee6ac5ae49a5b8677f4bd59e7408f39c781b9d8cc23bf73744e9654506d5e8a3",
+            "bytes": 837
           },
           {
             "path": "art-assets.mjs",
@@ -107,9 +110,77 @@
             "bytes": 57949
           },
           {
+            "path": "icon.svg",
+            "sha256": "4889ff656a3ff7634d76f7a991eb1af0707c0d7beb5b7c29293408bb2094431c",
+            "bytes": 253
+          },
+          {
             "path": "index.mjs",
             "sha256": "81b45ada687c70b4c8e870e9143c741dbdbfccb4a68661a2e27c4b217180f048",
             "bytes": 6932
+          }
+        ]
+      }
+    },
+    {
+      "id": "declarative-track-pack",
+      "displayName": "Literal Formatting Tracks",
+      "description": "Opt-in pure JSON declarative FST literal unit and arrow formatting tracks.",
+      "version": "1.0.0",
+      "category": "workflow",
+      "author": "THZH",
+      "license": "MIT",
+      "riskTier": "low",
+      "trustLevel": "official",
+      "tags": [],
+      "engines": {
+        "alice": ">=24.1.0",
+        "node": ">=22.12.0"
+      },
+      "inject": [
+        "pipeline",
+        "ui"
+      ],
+      "provides": [],
+      "capabilities": [
+        "pipeline:track",
+        "ui:tab",
+        "ui:card",
+        "ui:command"
+      ],
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/declarative-track-pack/icon.svg",
+      "iconDataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjJkM2VlIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNCA3aDEwTTQgMTJoMTZNNCAxN2gxMiIvPjxwYXRoIGQ9Ik0xNiA0bDQgMy00IDMiLz48L3N2Zz4K",
+      "source": {
+        "type": "in-repo",
+        "repo": "thomasthzh/THZH-Alice-Marketplace",
+        "path": "plugins/declarative-track-pack",
+        "entry": "./index.mjs",
+        "manifestUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/declarative-track-pack/alice-plugin.json"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "39ac156dcc949bbf2a95cc94e2b7df1f6698af2fbc19fc7eeb5b503f42012ae2",
+        "files": [
+          {
+            "path": "alice-plugin.json",
+            "sha256": "9f81c01c3488584bc5ddc873316464a3917fc6faf7296e3e59d521974b177ab0",
+            "bytes": 821
+          },
+          {
+            "path": "icon.svg",
+            "sha256": "b8f68fc9e7ed0c2a89e25f1c966f3464d1c86d75a27e0baa3eea8a6e540c971a",
+            "bytes": 222
+          },
+          {
+            "path": "index.mjs",
+            "sha256": "876987f9e0cdcef3b1fddf4d9d1378f568678cf47518755023d9c0533e17b25b",
+            "bytes": 1759
+          },
+          {
+            "path": "tracks.json",
+            "sha256": "b0c75e1da9a09f52df11261ea550b130db5644f9e17e66ae9a74718e90f9b1a7",
+            "bytes": 264
           }
         ]
       }
@@ -143,6 +214,9 @@
         "pipeline:request-hook",
         "ui:status-pill"
       ],
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/header-guard/icon.svg",
+      "iconDataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMzRkMzk5IiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgMmw3IDR2NmMwIDUtMy41IDguNS03IDEwLTMuNS0xLjUtNy01LTctMTBWNmw3LTR6Ii8+PHBhdGggZD0iTTkgMTJsMiAyIDQtNCIvPjwvc3ZnPgo=",
       "source": {
         "type": "in-repo",
         "repo": "thomasthzh/THZH-Alice-Marketplace",
@@ -152,7 +226,7 @@
       },
       "integrity": {
         "algorithm": "sha256",
-        "digest": "05529173eb5f8ea22e22c5058f223d4e5fc026a8a0cd61a2015108e4b36e221f",
+        "digest": "0c08fc69bd32be35a2e94c413d54c89cb301bdf8c03619c1337bb50cbd489849",
         "files": [
           {
             "path": "README.md",
@@ -161,8 +235,13 @@
           },
           {
             "path": "alice-plugin.json",
-            "sha256": "76f365bf32a32a18ccbc91b3adfe9c45b18a922343eeba74ba49ca6b88d3a88c",
-            "bytes": 617
+            "sha256": "2c622c86d4744696f2ce6f44d68edb8a50be6ac06c29bccd9731452cca58b795",
+            "bytes": 639
+          },
+          {
+            "path": "icon.svg",
+            "sha256": "b22ce256aa0dd404d65a60bd16b16b18f64968345d7b594d416514f24e1e4422",
+            "bytes": 251
           },
           {
             "path": "index.mjs",
@@ -175,8 +254,8 @@
     {
       "id": "kexu-sis",
       "displayName": "课序 · 港中深 SIS 排课助手",
-      "description": "按港中深修读计划、授课老师和时间偏好排课，核对预选课表与购物车。Late Add 比对正式课表，在加退课周补加缺课并验证。",
-      "version": "1.2.0",
+      "description": "按港中深本科修读计划选择方向、替代课和体育项目。把清单复制到课序工作台，再查真实班次、选老师、加车或补选。",
+      "version": "1.3.0",
       "category": "workflow",
       "author": "deliciouskfc",
       "license": "MIT",
@@ -205,6 +284,7 @@
         "kexuSis"
       ],
       "capabilities": [
+        "ui:tab",
         "ui:card",
         "ui:status-pill",
         "ui:command",
@@ -215,6 +295,9 @@
         "sis:cart",
         "sis:validate"
       ],
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/kexu-sis/icon.svg",
+      "iconDataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTYiIGZpbGw9IiM1OTUwQ0IiLz4KICA8cmVjdCB4PSIxMCIgeT0iMTQiIHdpZHRoPSI0NCIgaGVpZ2h0PSI0MCIgcng9IjgiIGZpbGw9IiNGQUZBRkYiLz4KICA8cGF0aCBkPSJNMjEgMTB2OW0yMi05djkiIHN0cm9rZT0iI0NGQzlGRiIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNMTggMjdoMTFtLTExIDloNm0tNiA5aDEwIiBzdHJva2U9IiM3MjY2RTUiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0ibTMyIDM2IDUgNSAxMC0xMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTY3NzYyIiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=",
       "source": {
         "type": "in-repo",
         "repo": "thomasthzh/THZH-Alice-Marketplace",
@@ -224,22 +307,22 @@
       },
       "integrity": {
         "algorithm": "sha256",
-        "digest": "8f8cade8f74ce27b337fc9099416ecd14b89c50f4a7795c443a7f8f67384d0f1",
+        "digest": "04e26855e1bec6aaf606ef3fc16fa52e94af790acdbfadb7c0e92f3b4b10123e",
         "files": [
           {
             "path": "README.md",
-            "sha256": "08558c0ef15a7529aca9556bfb5fa51e2f7faaef59645bd3826d1c079ce01e2f",
-            "bytes": 16204
+            "sha256": "77736264b4bd156745f79d684d69faee2a68ba35cbfcb22c50d31e56ea76d544",
+            "bytes": 17151
           },
           {
             "path": "alice-plugin.json",
-            "sha256": "94b62fa5be95fb1117fc766e0f07a86c62cc512678ad383786704ec28d9dd352",
-            "bytes": 952
+            "sha256": "793d27f1988c7995c930fd28f07cff9f39d8df35c350b82252ec140a705c0c4f",
+            "bytes": 2089
           },
           {
             "path": "board.mjs",
-            "sha256": "2232e5dfc6ef2f9b18254b1b4218fe85c19b0290015a42d1b3e1801bf8df11c9",
-            "bytes": 17604
+            "sha256": "750b1ae2f1d33bacfda094b8a5c9a427373e7d8aad4609eab6b286365c4e15a6",
+            "bytes": 21563
           },
           {
             "path": "cart.mjs",
@@ -263,13 +346,18 @@
           },
           {
             "path": "draft.mjs",
-            "sha256": "e7c626be1eafc0cc4662e20a79c9f3895f25481155b289a8a4a6c056a4aaae49",
-            "bytes": 10987
+            "sha256": "454ff28fd6f22e17e653f7c199c5c2f272ee722b7716349e6a9bdb9412b07c0f",
+            "bytes": 11958
+          },
+          {
+            "path": "icon.svg",
+            "sha256": "23d4d06e5ed8182220d621fc564bd41bfde7fb5dab2b2f92af0d7e1c8513810f",
+            "bytes": 503
           },
           {
             "path": "index.mjs",
-            "sha256": "a6b221816b6ed5bfe0a3a56efa2856bc87191fc3663cd0a85b8cb43b96ea2ee5",
-            "bytes": 8162
+            "sha256": "c32f77190af4e96438c284b286f02fd2eb439507806d0957af8e01630f2414d6",
+            "bytes": 9758
           },
           {
             "path": "late-add.mjs",
@@ -293,8 +381,8 @@
           },
           {
             "path": "plugin.test.mjs",
-            "sha256": "0313112101d1896da85dd7bdf48797376db168e5efc7215c88c3253e5d807bd1",
-            "bytes": 36961
+            "sha256": "a854f30a89c54d8483940294c9ec1d939cf19c4124c7de57dedf1362f628eaa1",
+            "bytes": 42831
           },
           {
             "path": "registry.mjs",
@@ -372,6 +460,9 @@
         "ui:command",
         "http:route"
       ],
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/route-tagger/icon.svg",
+      "iconDataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmJiZjI0IiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMjAuNiAxMy40bC03LjIgNy4yYTIgMiAwIDAgMS0yLjggMEwzIDEzVjNoMTBsNy42IDcuNmEyIDIgMCAwIDEgMCAyLjh6Ii8+PGNpcmNsZSBjeD0iOCIgY3k9IjgiIHI9IjEuNCIgZmlsbD0iI2ZiYmYyNCIvPjwvc3ZnPgo=",
       "source": {
         "type": "in-repo",
         "repo": "thomasthzh/THZH-Alice-Marketplace",
@@ -381,7 +472,7 @@
       },
       "integrity": {
         "algorithm": "sha256",
-        "digest": "519786505793f24312c82b8ff919f6147d5a83eef44362f5e73e9b23868514ac",
+        "digest": "ef00a578276e0c35c3ad2f171987066c6bfedc59d1c28c97196f3f5d8a1d500e",
         "files": [
           {
             "path": "README.md",
@@ -390,8 +481,13 @@
           },
           {
             "path": "alice-plugin.json",
-            "sha256": "aab46103968193923d051842c86257b9c72438a2ca37ad8debcf5985e027ad24",
-            "bytes": 713
+            "sha256": "5cea13f9c5a364548248a9b650d189114b7c759bacaff7d49237afaaf64c24a6",
+            "bytes": 735
+          },
+          {
+            "path": "icon.svg",
+            "sha256": "294fd5e9092df764b747d62e65895be5d78a01184affa0c41cc6116b6d2453db",
+            "bytes": 290
           },
           {
             "path": "index.mjs",
@@ -434,6 +530,9 @@
         "ui:card",
         "ui:status-pill"
       ],
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/thomasthzh/THZH-Alice-Marketplace/main/plugins/starter-template/icon.svg",
+      "iconDataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMzhiZGY4IiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM2w4IDQuNXY5TDEyIDIxbC04LTQuNXYtOXoiLz48cGF0aCBkPSJNMTIgOHY4TTggMTJoOCIvPjwvc3ZnPgo=",
       "source": {
         "type": "in-repo",
         "repo": "thomasthzh/THZH-Alice-Marketplace",
@@ -443,7 +542,7 @@
       },
       "integrity": {
         "algorithm": "sha256",
-        "digest": "97645012e93112dac102bd0fa18772a4b588d6d8f8a4a0212e7f94a710d5bbae",
+        "digest": "0767b88dd75ccf47d163127b1a2b0abee1e39a6cc25ddb286b4d36a676e983db",
         "files": [
           {
             "path": "README.md",
@@ -452,8 +551,13 @@
           },
           {
             "path": "alice-plugin.json",
-            "sha256": "41fd14d772fcc98d6435030af7eb2edbcecd1555742b239fe4c03a33a58ca7f8",
-            "bytes": 643
+            "sha256": "f9f3bed0232ef47516eef7c03c4e47a109cdbb589275d607ed5a1c99fa61828b",
+            "bytes": 665
+          },
+          {
+            "path": "icon.svg",
+            "sha256": "e876386d08720fdf3def84e97cf3beaa2683c7cfdb0f4b1c4c69af4da55a65e7",
+            "bytes": 230
           },
           {
             "path": "index.mjs",

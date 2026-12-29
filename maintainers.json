@@ -2,6 +2,7 @@
   "schemaVersion": "1.0.0",
   "official": [
     "alice-watching",
+    "declarative-track-pack",
     "header-guard",
     "route-tagger",
     "starter-template"

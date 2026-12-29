@@ -15,6 +15,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { crc32 } from 'node:zlib'
 import {
   ALLOWED_PLUGIN_EXTS,
   buildRegistryJson,
@@ -35,6 +36,119 @@ const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 const VALID_CATEGORIES = new Set(['security', 'network', 'observability', 'ui', 'workflow', 'template'])
 const VALID_RISK_TIERS = new Set(['low', 'medium', 'high'])
 const VALID_TRUST_LEVELS = new Set(['official', 'verified', 'community'])
+const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const WIN32_RESERVED_RE = /^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9]|lpt[0-9])\s*(?:\..*)?$/i
+const VALID_PNG_BITS = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] }
+const SVG_FORBIDDEN_RES = [
+  /<!\s*(?:doctype|entity)\b/i,
+  /<!\[CDATA\[/i,
+  /<\?xml-stylesheet\b/i,
+  /<\?(?!xml\s)/i,
+  /<\s*(?:[a-z0-9_.-]+:)?(?:script|foreignobject|iframe|embed|object|audio|video|link|meta|base|style|image|feimage|a|handler|listener)\b/i,
+  /<\s*(?:[a-z0-9_.-]+:)?(?:animate|animatetransform|animatemotion|set)\b(?:"[^"]*"|'[^']*'|[^>])*\b(?:xlink:)?href\s*=/i,
+  /\bon[a-z]+\s*=/i,
+  /\bstyle\s*=/i,
+  /\b(?:javascript|vbscript)\s*:/i,
+  /\bdata\s*:\s*text\/html/i,
+  /\b(?:xlink:)?href\s*=\s*["']\s*(?!#)/i,
+  /@import\b/i,
+  /\burl\(\s*["']?\s*(?!#)/i,
+]
+
+function decodeXmlEntities(raw) {
+  let cur = String(raw || '')
+  for (let pass = 0; pass < 2; pass++) {
+    const next = cur
+      .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {
+        const cp = parseInt(hex, 16)
+        return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ''
+      })
+      .replace(/&#([0-9]+);?/g, (_, dec) => {
+        const cp = parseInt(dec, 10)
+        return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ''
+      })
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&apos;/gi, "'")
+    if (next === cur) break
+    cur = next
+  }
+  return cur
+}
+
+function validateIconFile(pluginDir, iconRel) {
+  if (typeof iconRel !== 'string' || !iconRel.trim()) return { ok: false, error: 'missing required icon field' }
+  const rel = iconRel.trim()
+  if (/^(?:https?:|data:|file:|\/\/)/i.test(rel) || rel.includes('\\') || rel.includes(':') || rel.includes('\0') || rel.startsWith('/')) {
+    return { ok: false, error: `unsafe icon path: ${rel}` }
+  }
+  const parts = rel.split('/')
+  for (const seg of parts) {
+    if (!seg || seg === '.' || seg === '..' || seg.endsWith(' ') || seg.endsWith('.') || WIN32_RESERVED_RE.test(seg)) {
+      return { ok: false, error: `unsafe icon segment: ${seg}` }
+    }
+  }
+  const ext = extname(rel).toLowerCase()
+  if (ext !== '.svg' && ext !== '.png') return { ok: false, error: `unsupported icon extension: ${ext}` }
+  const abs = resolveContainedEntry(pluginDir, rel)
+  const st = lstatSync(abs)
+  const maxBytes = ext === '.svg' ? 16384 : 65536
+  if (!st.isFile() || st.isSymbolicLink()) return { ok: false, error: `invalid icon entry: ${rel}` }
+  if (st.size > maxBytes) return { ok: false, error: `${ext.slice(1)} icon too large (${st.size}B > ${maxBytes}B)` }
+  const buf = readFileSync(abs)
+  if (!buf.byteLength) return { ok: false, error: `empty icon file: ${rel}` }
+  if (ext === '.svg') {
+    if (buf.byteLength > 16384) return { ok: false, error: `svg icon too large (${buf.byteLength}B > 16384B)` }
+    let text
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf) } catch { return { ok: false, error: 'svg icon invalid utf-8' } }
+    const stripped = text.replace(/^\uFEFF/, '').trim()
+    const noComments = stripped.replace(/<!--[\s\S]*?-->/g, '')
+    if (noComments.includes('<!--') || noComments.includes('-->')) return { ok: false, error: 'svg icon unclosed comment' }
+    if (/<!\[CDATA\[/i.test(noComments)) return { ok: false, error: 'svg icon CDATA forbidden' }
+    const rootBody = noComments.replace(/^<\?xml\s+version=["']1\.0["'][^?]*\?>\s*/i, '').trim()
+    if (/<\?/.test(rootBody)) return { ok: false, error: 'svg icon processing instruction forbidden' }
+    if (!/^<svg\b/i.test(rootBody) || !/<\/svg\s*>$/i.test(rootBody)) return { ok: false, error: 'svg icon missing root <svg>...</svg>' }
+    if (!/\bviewBox\s*=\s*["'][^"']+["']/i.test(rootBody)) return { ok: false, error: 'svg icon missing viewBox' }
+    if (/<\s*[a-z0-9_.-]+:[a-z]/i.test(rootBody)) return { ok: false, error: 'svg icon namespace prefix forbidden' }
+    if ((rootBody.match(/<\s*use\b/gi) || []).length > 8) return { ok: false, error: 'svg icon too many <use> elements' }
+    const decoded = decodeXmlEntities(rootBody)
+    const compact = decoded.replace(/[\x00-\x1f]+/g, '')
+    for (const pat of SVG_FORBIDDEN_RES) {
+      if (pat.test(noComments) || pat.test(decoded) || pat.test(compact)) return { ok: false, error: `unsafe svg icon content (${pat.source.slice(0, 28)})` }
+    }
+    const normBuf = Buffer.from(text.replace(/\r\n/g, '\n'), 'utf8')
+    return { ok: true, rel, buf: normBuf, mime: 'image/svg+xml' }
+  }
+  if (buf.byteLength < 57 || buf.byteLength > 65536) return { ok: false, error: `png icon bad size (${buf.byteLength}B)` }
+  if (!buf.subarray(0, 8).equals(PNG_SIG)) return { ok: false, error: 'invalid png icon signature' }
+  let off = 8, w = 0, h = 0, idatCount = 0, sawIend = false
+  while (off + 12 <= buf.byteLength) {
+    const len = buf.readUInt32BE(off)
+    const type = buf.subarray(off + 4, off + 8).toString('ascii')
+    const dataEnd = off + 8 + len
+    if (dataEnd + 4 > buf.byteLength) return { ok: false, error: 'truncated png chunk' }
+    if ((crc32(buf.subarray(off + 4, dataEnd)) >>> 0) !== (buf.readUInt32BE(dataEnd) >>> 0)) return { ok: false, error: `bad png chunk CRC (${type})` }
+    if (off === 8) {
+      if (type !== 'IHDR' || len !== 13) return { ok: false, error: 'invalid png IHDR' }
+      w = buf.readUInt32BE(off + 8); h = buf.readUInt32BE(off + 12)
+      const [bd, ct, cp, fl, il] = [buf[off + 16], buf[off + 17], buf[off + 18], buf[off + 19], buf[off + 20]]
+      if (!VALID_PNG_BITS[ct]?.includes(bd) || cp !== 0 || fl !== 0 || il > 1) return { ok: false, error: 'invalid png IHDR metadata' }
+      if (w < 32 || w > 512 || h < 32 || h > 512 || w !== h) return { ok: false, error: `png icon must be square 32..512px (got ${w}x${h})` }
+    } else if (type === 'IHDR') return { ok: false, error: 'duplicate png IHDR' }
+    else if (type === 'IDAT') idatCount++
+    else if (type === 'zTXt' || type === 'iTXt' || type === 'tEXt') return { ok: false, error: `forbidden png chunk (${type})` }
+    else if (type === 'IEND') {
+      if (len !== 0 || dataEnd + 4 !== buf.byteLength) return { ok: false, error: 'trailing bytes after png IEND' }
+      sawIend = true
+      break
+    }
+    off = dataEnd + 4
+  }
+  if (!sawIend || idatCount < 1) return { ok: false, error: 'incomplete png icon' }
+  return { ok: true, rel, buf, mime: 'image/png' }
+}
 
 const FORBIDDEN_MODULES = new Set([
   'child_process', 'node:child_process',
@@ -316,6 +430,16 @@ function createMockCtx(pluginId) {
       return () => {};
     },
     provide(serviceName, impl) { return track(maps.services, serviceName, impl); },
+    on(_event, _fn) { return () => {}; },
+    setInterval(_fn, _ms) { return () => {}; },
+    setTimeout(_fn, _ms) { return () => {}; },
+    storage: {
+      async get() { return undefined; },
+      async set() { return true; },
+      async delete() { return false; },
+      async keys() { return []; },
+      async clear() { return true; },
+    },
     log() {},
   };
   return {
@@ -339,7 +463,7 @@ if (typeof def.getMetrics === 'function') {
   if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) throw new Error('getMetrics() must return a plain object');
 }
 if (typeof def.onConfigUpdate === 'function') {
-  def.onConfigUpdate(def.defaultConfig || {}, mock.ctx);
+  def.onConfigUpdate(def.defaultConfig || {}, def.defaultConfig || {}, mock.ctx);
 }
 mock.disposeAll();
 const disposed = mock.getState();
@@ -502,9 +626,14 @@ export async function validateMarketplace({ rootDir = ROOT_DIR, quiet = false, r
         throw new Error('aggregate digest mismatch')
       }
 
-      // Check manifest cannot self-declare higher trustLevel
+      // Check manifest cannot self-declare higher trustLevel + mandatory valid icon
       const manifestPath = join(pluginDir, 'alice-plugin.json')
-      if (existsSync(manifestPath)) {
+      if (!existsSync(manifestPath)) {
+        row.g3 = 'FAIL'
+        gate3Fails++
+        pluginBlocked = true
+        errors.push(`[Gate 3] ${p.id}: missing alice-plugin.json`)
+      } else {
         const manifestObj = JSON.parse(readFileSync(manifestPath, 'utf8'))
         const expectedTrust = deriveTrustLevel(p.id, maintainers)
         if (manifestObj.trustLevel && manifestObj.trustLevel !== expectedTrust && (manifestObj.trustLevel === 'official' || manifestObj.trustLevel === 'verified')) {
@@ -512,6 +641,26 @@ export async function validateMarketplace({ rootDir = ROOT_DIR, quiet = false, r
           gate3Fails++
           pluginBlocked = true
           errors.push(`[Gate 3] ${p.id}: manifest self-declared trustLevel="${manifestObj.trustLevel}" denied (expected "${expectedTrust}")`)
+        }
+        const iconCheck = validateIconFile(pluginDir, manifestObj.icon)
+        if (!iconCheck.ok) {
+          row.g3 = 'FAIL'
+          gate3Fails++
+          pluginBlocked = true
+          errors.push(`[Gate 3] ${p.id}: invalid/missing icon (${iconCheck.error})`)
+        } else if (String(p.icon || '').trim() !== iconCheck.rel) {
+          row.g3 = 'FAIL'
+          gate3Fails++
+          pluginBlocked = true
+          errors.push(`[Gate 3] ${p.id}: registry icon "${p.icon}" mismatches manifest "${iconCheck.rel}"`)
+        } else {
+          const expectedUri = `data:${iconCheck.mime};base64,${iconCheck.buf.toString('base64')}`
+          if (typeof p.iconDataUri !== 'string' || p.iconDataUri !== expectedUri) {
+            row.g3 = 'FAIL'
+            gate3Fails++
+            pluginBlocked = true
+            errors.push(`[Gate 3] ${p.id}: iconDataUri missing or mismatch with on-disk ${iconCheck.rel}`)
+          }
         }
       }
 

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "units",
+    "prefix": "[units] ",
+    "decodePairs": [
+      ["{degC}", "°C"],
+      ["{m2}", "m²"]
+    ]
+  },
+  {
+    "id": "arrows",
+    "prefix": "[arrows] ",
+    "decodePairs": [
+      ["{right}", "→"],
+      ["{left}", "←"]
+    ]
+  }
+]

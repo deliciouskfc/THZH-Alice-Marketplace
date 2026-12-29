@@ -9,16 +9,55 @@ export type PluginCategory = 'flagship' | 'core' | 'gui' | 'feature' | 'external
 export type UiTone = 'ok' | 'warn' | 'danger' | 'accent' | 'muted'
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'ALL'
 
+export interface ConfigSchemaField {
+  key: string
+  type: 'boolean' | 'number' | 'string' | 'select' | 'secret' | 'tracks'
+  label: string
+  description?: string
+  default?: unknown
+  min?: number
+  max?: number
+  step?: number
+  maxLength?: number
+  options?: Array<[string, string] | string>
+}
+
+export interface ConfigSchemaV1 {
+  v: 1
+  fields: ConfigSchemaField[]
+}
+
+export interface DeclarativeTrackV1 {
+  version: 1
+  match: { kind: 'prefix' | 'contains' | 'any-contains'; literals: string[]; caseInsensitive?: boolean }
+  decodePairs: Array<[string, string]>
+  fstOptions?: { cleanCjkSpaces?: boolean }
+  promptPrefix?: string
+  promptSuffix?: string
+}
+
+export interface PluginStorageApi {
+  get<T = unknown>(key: string): Promise<T | undefined>
+  set(key: string, value: unknown): Promise<boolean>
+  delete(key: string): Promise<boolean>
+  keys(): Promise<string[]>
+  clear(): Promise<boolean>
+}
+
 export interface PluginManifest {
   id: string
+  apiVersion?: 1
   version: string
   entry: string
+  /** Required relative path to a validated .svg (<=16KB, viewBox, safe) or square .png (32..512px, <=64KB). */
+  icon: string
   displayName?: string
   description?: string
   inject?: string[] | { required?: string[]; optional?: string[] }
   provides?: string[]
   capabilities?: string[]
   engines?: { alice?: string; node?: string }
+  configSchema?: ConfigSchemaV1
   category?: 'security' | 'network' | 'observability' | 'ui' | 'workflow' | 'template'
   author?: string
   license?: string
@@ -155,8 +194,12 @@ export interface AliceContext {
   pipeline: PipelineApi
   ui: UiRegistryApi
   http?: HttpRouterApi
+  storage?: PluginStorageApi
   effect(fn: () => Disposer | void): Disposer
   provide(serviceName: string, impl: unknown): Disposer
+  on?(event: string, fn: (...args: unknown[]) => void): Disposer
+  setInterval?(fn: () => void, ms: number): Disposer
+  setTimeout?(fn: () => void, ms: number): Disposer
   log?: (msg: string) => void
   [service: string]: unknown
 }
@@ -170,7 +213,8 @@ export interface AlicePlugin<TConfig extends Record<string, unknown> = Record<st
   inject?: string[] | { required?: string[]; optional?: string[] }
   provides?: string[]
   defaultConfig?: TConfig
+  configSchema?: ConfigSchemaV1
   getMetrics?: () => Record<string, unknown>
-  onConfigUpdate?: (newConfig: TConfig, ctx: AliceContext) => void
-  apply(ctx: AliceContext, config?: TConfig): void
+  onConfigUpdate?: (nextConfig: TConfig, prevConfig: TConfig, ctx: AliceContext) => void | Promise<void>
+  apply(ctx: AliceContext, config?: TConfig): void | Promise<void>
 }
